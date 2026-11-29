@@ -233,3 +233,7 @@ DEV tunnel 就緒，具名聊天按需連線 broker。正式憑據和 `Codex Nat
 本專案是獨立軟體，與 OpenAI 無關聯，也未獲得 OpenAI 背書。請僅使用自己的賬戶，並遵守適用的
 [使用條款](https://openai.com/policies/terms-of-use/)和工作區政策；本專案不會繞過身份驗證或
 訪問控制。
+
+---
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/SanHsien)
