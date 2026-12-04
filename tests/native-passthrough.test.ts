@@ -443,3 +443,124 @@ test("a non-event-stream body is passed through untouched", async () => {
 
   expect(await response.text()).toBe('{"ok":true}');
 });
+
+test("strips reserved web.run namespace from additional_tools history before native forwarding", async () => {
+  const body = {
+    model: "gpt-6.2-sol",
+    previous_response_id: "resp_native_keep_when_no_bridge_items",
+    input: [
+      {
+        type: "additional_tools",
+        id: "at_poisoned_from_web",
+        role: "developer",
+        tools: [
+          { type: "namespace", name: "functions", tools: [{ type: "function", name: "exec_command" }] },
+          { type: "namespace", name: "web", tools: [{ type: "function", name: "run" }] },
+          { type: "namespace", name: "clock", tools: [{ type: "function", name: "sleep" }] },
+        ],
+      },
+      {
+        type: "additional_tools",
+        id: "at_only_web",
+        role: "developer",
+        tools: [{ type: "function", name: "web.run" }],
+      },
+      {
+        type: "message",
+        id: "msg_user_1",
+        role: "user",
+        content: [{ type: "input_text", text: "Continue natively." }],
+      },
+    ],
+  };
+  const request = new Request("http://127.0.0.1:17841/v1/responses", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer codex-oauth-token",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  let forwardedBody: Record<string, unknown> | undefined;
+  await forwardNativeCodexRequest(request, "responses", async upstream => {
+    forwardedBody = await upstream.json() as Record<string, unknown>;
+    return new Response("data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+  }, body);
+
+  expect(forwardedBody).toEqual({
+    model: "gpt-6.2-sol",
+    previous_response_id: "resp_native_keep_when_no_bridge_items",
+    input: [
+      {
+        type: "additional_tools",
+        id: "at_poisoned_from_web",
+        role: "developer",
+        tools: [
+          { type: "namespace", name: "functions", tools: [{ type: "function", name: "exec_command" }] },
+          { type: "namespace", name: "clock", tools: [{ type: "function", name: "sleep" }] },
+        ],
+      },
+      {
+        type: "message",
+        id: "msg_user_1",
+        role: "user",
+        content: [{ type: "input_text", text: "Continue natively." }],
+      },
+    ],
+  });
+});
+
+test("strips reserved web.run namespace alongside ocx1 compaction when returning from Web to native", async () => {
+  const summary = "Handed back from Web.";
+  const body = {
+    model: "gpt-6.2-sol",
+    previous_response_id: "resp_local_web",
+    input: [
+      {
+        type: "additional_tools",
+        id: "at_mixed",
+        role: "developer",
+        tools: [
+          { type: "namespace", name: "functions", tools: [{ type: "function", name: "exec_command" }] },
+          { type: "namespace", name: "web", tools: [{ type: "function", name: "run" }] },
+        ],
+      },
+      {
+        type: "compaction",
+        id: "cmp_web",
+        encrypted_content: `ocx1:${Buffer.from(summary).toString("base64")}`,
+      },
+    ],
+  };
+  const request = new Request("http://127.0.0.1:17841/v1/responses", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer codex-oauth-token",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  let forwardedBody: Record<string, unknown> | undefined;
+  await forwardNativeCodexRequest(request, "responses", async upstream => {
+    forwardedBody = await upstream.json() as Record<string, unknown>;
+    return new Response("data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+  }, body);
+
+  expect(forwardedBody).toEqual({
+    model: "gpt-6.2-sol",
+    input: [
+      {
+        type: "additional_tools",
+        role: "developer",
+        tools: [
+          { type: "namespace", name: "functions", tools: [{ type: "function", name: "exec_command" }] },
+        ],
+      },
+      {
+        type: "message",
+        role: "user",
+        content: [{ type: "input_text", text: `${SUMMARY_PREFIX}\n\n${summary}` }],
+      },
+    ],
+  });
+});

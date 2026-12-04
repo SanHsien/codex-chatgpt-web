@@ -404,6 +404,24 @@ describe("native /models augmentation", () => {
     expect(web.every(model => model.shell_type === "terra-shell")).toBe(true);
   });
 
+  test("disables use_responses_lite on routed Web models even when the native template enables it", () => {
+    const native = source();
+    const sourceModels = native.models as Array<Record<string, unknown>>;
+    sourceModels[1] = {
+      ...structuredClone(sourceModels[1]!),
+      use_responses_lite: true,
+    };
+
+    const result = augmentNativeModelCatalog(native, defaultConfig("full"));
+    const models = result.models as Array<Record<string, unknown>>;
+    const nativeSol = models.find(model => model.slug === "gpt-5.6-sol");
+    const web = models.filter(model => String(model.slug).startsWith("chatgpt-web/"));
+
+    expect(nativeSol?.use_responses_lite).toBe(true);
+    expect(web.length).toBeGreaterThan(0);
+    expect(web.every(model => model.use_responses_lite === false)).toBe(true);
+  });
+
   test("fails closed when no official model satisfies the harness contract", () => {
     expect(() => augmentNativeModelCatalog({
       models: [{

@@ -106,6 +106,23 @@ function isBridgeCompactionItem(value: unknown): value is BridgeCompactionItem {
     && value.encrypted_content.startsWith(BRIDGE_COMPACTION_PREFIX);
 }
 
+function isReservedWebRunTool(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  if (value.type === "function" && value.name === "web.run") return true;
+  if (value.type === "namespace" && value.name === "web") {
+    return !Array.isArray(value.tools)
+      || value.tools.some(tool => isObject(tool) && tool.type === "function" && tool.name === "run");
+  }
+  return false;
+}
+
+function hasReservedWebRunAdditionalTools(value: unknown): boolean {
+  return isObject(value)
+    && value.type === "additional_tools"
+    && Array.isArray(value.tools)
+    && value.tools.some(isReservedWebRunTool);
+}
+
 /**
  * Response item ids are scoped to the backend that created them. A ChatGPT Web response is
  * generated locally, so replaying its `rs_*` id after switching back to native Codex makes the
@@ -113,16 +130,32 @@ function isBridgeCompactionItem(value: unknown): value is BridgeCompactionItem {
  * `ocx1:` compaction checkpoints: preserve their decoded summary as a normal input message rather
  * than asking the official backend to decrypt a bridge-owned envelope. Once either artifact proves
  * that the history crossed providers, send the complete item content without provider-local ids.
+ *
+ * Routed Web turns that ran under Responses Lite with `tool_mode: null` also leave an
+ * `additional_tools` history item containing the reserved `web.run` namespace, which native 6.x
+ * code-mode turns reject with HTTP 400 (`Function 'web.run' is reserved for use by this model`).
+ * Strip only that reserved web tool entry so previously poisoned threads recover cleanly.
  */
 export function scrubBridgeArtifactsForNative(value: unknown): { value: unknown; changed: boolean } {
-  if (!isObject(value)
-    || !Array.isArray(value.input)
-    || !value.input.some(item => isBridgeReasoningItem(item) || isBridgeCompactionItem(item))) {
+  if (!isObject(value) || !Array.isArray(value.input)) {
+    return { value, changed: false };
+  }
+  const hasBridgeItems = value.input.some(item => isBridgeReasoningItem(item) || isBridgeCompactionItem(item));
+  const hasReservedWebTools = value.input.some(hasReservedWebRunAdditionalTools);
+  if (!hasBridgeItems && !hasReservedWebTools) {
     return { value, changed: false };
   }
 
   const input = value.input.flatMap(item => {
     if (!isObject(item)) return [item];
+    if (hasReservedWebRunAdditionalTools(item)) {
+      const filteredTools = (item.tools as unknown[]).filter(tool => !isReservedWebRunTool(tool));
+      if (filteredTools.length === 0) return [];
+      const clean: JsonObject = { ...item, tools: filteredTools };
+      if (hasBridgeItems) delete clean.id;
+      return [clean];
+    }
+    if (!hasBridgeItems) return [item];
     const clean = { ...item };
     delete clean.id;
     if (isBridgeCompactionItem(clean)) {
@@ -149,7 +182,7 @@ export function scrubBridgeArtifactsForNative(value: unknown): { value: unknown;
     return hasSummary || hasContent || hasNativeEncryptedContent ? [clean] : [];
   });
   const clean: JsonObject = { ...value, input };
-  delete clean.previous_response_id;
+  if (hasBridgeItems) delete clean.previous_response_id;
   return { value: clean, changed: true };
 }
 

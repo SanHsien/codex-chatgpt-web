@@ -144,7 +144,12 @@ export function buildChatGptWebModel(
       : { multi_agent_version: multiAgentVersion }),
     // Code mode collapses the outer registry into an exec gateway; routed models need the regular
     // Responses tool surface so MCP namespaces, deferred tool_search, and custom tools reach us.
+    // Disable Responses Lite alongside tool_mode=null: inheriting use_responses_lite=true from a
+    // native 6.x template makes Codex persist non-code-mode `additional_tools` entries (including
+    // the reserved `web.run` namespace) into thread history, which native 6.x turns later reject
+    // with HTTP 400 when switching back from Web to native.
     tool_mode: null,
+    use_responses_lite: false,
     upgrade: null,
     default_reasoning_level: route.codexEffort,
     supported_reasoning_levels: efforts.map(effort => reasoningLevel(template, effort,
