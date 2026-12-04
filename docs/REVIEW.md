@@ -684,7 +684,8 @@ Base HEAD: `3f1cecf23a458e2670916b6c23a1412968c8af64`.
   120 s limit each time (`ETIMEDOUT`). The packaged runtime has 5,565 files (172 MB); the machine
   was concurrently running other test suites, and in the first attempt the local bridge watchdog
   restarted the launcher during installation. These are hypotheses, not a confirmed cause.
-  Timeouts were not increased. The killed installer left `resourcesuntime` incomplete, so the
+  Timeouts were not increased. The killed installer left `resources
+untime` incomplete, so the
   launcher refused to start (`Runtime bundle file is missing`); the directory was restored from
   the same build (`launcher/build/runtime`, bundleId `88928d4c…`, 5,565 files).
 - Instead of the scripted smoke, the installed Electron 45.2.2 launcher was started: bridge
@@ -699,7 +700,8 @@ Base HEAD: `9644687`. Full `tools\dev_check.ps1`: exit 0 (root 1,158 pass / 0 fa
 `bun run app:package`: exit 0. The scripted `app:smoke` was not rerun. Instead the installer
 was run directly (`/S /currentuser`, no timeout) while a temporary standalone bridge kept
 `127.0.0.1:17841` healthy, so the local bridge watchdog could not restart the launcher during
-installation: exit 0 in 75 s, `resourcesuntime` complete (5,565 files). The installed launcher
+installation: exit 0 in 75 s, `resources
+untime` complete (5,565 files). The installed launcher
 contains `PROXY_START_TIMEOUT_MS = 90_000`; its daemon reached `listening` 2 s after start, the
 Codex route reconnected, and `native_upstream` is the pre-setup route. The first launcher window
 appeared about two minutes after launch, consistent with first-run scanning of the new binaries
@@ -741,3 +743,10 @@ contexts in `finally`. The previous interpretation of every timeout as a non-ret
 the next case. The existing exact-text, destination, competing-turn and token assertions
 are retained, as are their case timeouts. See the
 [decision](DECISIONS.md#2026-11-14-dom-fixture-browser-lifecycle).
+
+## 2026-12-05 native gpt-6.x `web.run` reserved-tool 400 after Web turns
+
+- Fix commit: `72c13a2` (2026-12-05).
+- Root cause: `buildChatGptWebModel` cloned `use_responses_lite: true` from native 6.x templates while setting `tool_mode: null`, causing Codex Desktop to persist a non-code-mode `additional_tools` entry containing the reserved `web.run` namespace into thread compaction history. Switching back to native `gpt-6.2-sol` / `gpt-6.1-sol` replayed that item and OpenAI rejected the turn with HTTP 400 (`Function 'web.run' is reserved for use by this model and must match the configured schema`).
+- Fix: `src/model-catalog.ts` explicitly sets `use_responses_lite: false` on routed `chatgpt-web/*` models; `src/native-passthrough.ts` (`scrubBridgeArtifactsForNative`) strips reserved `web.run` entries from `input[].additional_tools` before native forwarding so already-poisoned threads recover without touching normal native requests.
+- Verification: `bun run typecheck` exit 0; `bun test tests/model-catalog.test.ts tests/native-passthrough.test.ts tests/responses-lite-tools.test.ts tests/codex-integration.test.ts` 83 pass / 2 skip / 0 fail; `bun run build` exit 0; live runtime (`127.0.0.1:17841`) reloaded and refreshed `model-catalog.json` (`use_responses_lite: false` on `chatgpt-web/gpt-6.2-*`).
