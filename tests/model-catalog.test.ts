@@ -419,7 +419,7 @@ describe("native /models augmentation", () => {
 
     expect(nativeSol?.use_responses_lite).toBe(true);
     expect(web.length).toBeGreaterThan(0);
-    expect(web.every(model => model.use_responses_lite === false)).toBe(true);
+    expect(web.every(model => !("use_responses_lite" in model))).toBe(true);
   });
 
   test("fails closed when no official model satisfies the harness contract", () => {
