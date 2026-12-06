@@ -1,4 +1,18 @@
 {
   "schemaVersion": 1,
-  "deferrals": []
+  "deferrals": [
+    {
+      "package": "glob",
+      "url": "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g",
+      "vulnerable_versions": "<=14.0.5",
+      "severity": "moderate",
+      "reviewed": "2026-12-06",
+      "revisit": "2026-12-13",
+      "nodes": {
+        "glob": "7.2.3"
+      },
+      "reason": "Launcher build dependency only. The locked glob 7 matcher does not prepend root or cwd to ignore patterns. The Windows NSIS packager gives ASAR explicit file streams, and neither glob nor its callers is a launcher production or embedded runtime dependency.",
+      "reconsider": "Review when electron-builder or its ASAR and Squirrel dependencies can remove the affected lock node, the packaging call path changes, or before the revisit date."
+    }
+  ]
 }

@@ -3,6 +3,12 @@
 This file records maintained-fork work and release identity. See this fork's
 [releases](https://github.com/SanHsien/codex-chatgpt-web/releases) for published Windows assets.
 
+## 2026-12-06
+
+- Fork-local 6.1.17 upgrades the Windows runtime and packaging dependency
+  `cross-spawn` to 7.1.2. The launcher build also uses `minimatch` 11.0.10 and
+  `tar` 8.1.3. The public 6.1.16 installer remains a separate build.
+
 ## 2026-11-27
 
 - Fork-local 6.1.16 recognizes the current Web turn when ChatGPT retains hidden older tokens in a long prompt. The current token must still be unique and visible, and older tokens are ignored only before the final bridge contract.
