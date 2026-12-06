@@ -14,6 +14,26 @@ Review the exact proposed SHA and record evidence for:
 
 Do not claim browser, MCP, account, live-model, or packaged-release acceptance from source tests.
 
+## 2026-12-06 Windows release dependency review
+
+Fixed in `4ca67a7` (2026-12-06). The public v6.1.16 installer contains
+`cross-spawn@7.0.6`; its release workflow stopped at the root audit before the
+package and publish jobs. Both workspaces now lock 7.1.2. The launcher build
+also locks minimatch 11.0.10 and tar 8.1.3 for additional advisories found in the
+same review. Package metadata and the runtime agree on candidate 6.1.17.
+
+The root audit reports no findings. The launcher audit reports one exact
+build-time glob 7.2.3 exception, expiring on 2026-12-13 (Taipei). The NSIS
+packaging call supplies explicit file streams to ASAR. The lock does not put
+glob in the product runtime or launcher production dependencies. Keep the
+exception limited to the recorded node and advisory.
+
+The canonical gate reached and stopped on the strict upstream check. The
+independent freshness check surfaced new dependency versions for review.
+The published v6.1.16 remains the previous release for 6.1.17 acceptance.
+GitHub no longer serves the fork's v5.0.6 release or tag, while the legacy
+installer and updater pin remains v5.0.6.
+
 ## 2026-11-27 hidden history in long Web prompts (fork 6.1.16)
 
 Fixed in `2dfa41b` (2026-11-27). Repeated Windows failures ended after Send with a mounted assistant response. A preserved page contained three raw token occurrences and one visible token in the final bridge contract. The prior ownership predicate rejected this shape. The new predicate recognized that same page without submitting another turn or reading browser storage. It still rejects a duplicate current token, visible foreign tokens, foreign tokens inside the contract, and an untrusted nonterminal contract.
