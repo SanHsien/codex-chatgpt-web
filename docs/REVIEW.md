@@ -31,6 +31,12 @@ standalone runtime nor its launcher archive contained glob. Electron Builder
 exception was re-reviewed with the same bound and now expires on 2026-12-20
 (Taipei). This candidate still requires authenticated acceptance.
 
+The local canonical run found one fixture failure after passing both strict
+checks. The intentional client timeout reset its loopback HTTP request and
+the fixture had no reset handler. Fixed in afde799 (2026-12-11). The launcher
+browser-host suite then passed all 21 tests. Product timeout behavior and
+the deadline assertion stay the same.
+
 ## 2026-12-06 Windows release dependency review
 
 Fixed in `4ca67a7` (2026-12-06). The public v6.1.16 installer contains
