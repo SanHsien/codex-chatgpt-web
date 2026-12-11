@@ -1,0 +1,32 @@
+name: v6.1.16 manual upgrade evidence
+on:
+  push:
+    branches: [qa/v6.1.16-upgrade-evidence]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  fixture-upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: old-artifact
+          run-id: 34742252631
+          github-token: ${{ github.token }}
+      - name: Download the exact public v6.1.16 installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Path new-artifact | Out-Null
+          gh release download v6.1.16 --repo SanHsien/codex-chatgpt-web --pattern codex-web-gpt-6.1.16-win-x64.exe --dir new-artifact
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download public installer' }
+      - name: Install both versions and verify isolated fixture preservation
+        shell: pwsh
+        run: ./tools/verify-v6116-manual-upgrade.ps1
