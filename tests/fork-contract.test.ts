@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { readBaseline } from "../scripts/check-upstream-baseline";
 
 const root = resolve(import.meta.dir, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
@@ -46,10 +47,12 @@ test("maintained-fork manifest documents Windows-only entrypoints and boundaries
   expect(read("docs/DECISIONS.md")).toContain("Issue #359 | open; viewport classification backlog | monitor");
   expect(read("docs/DECISIONS.md")).toContain("PR #361 | open, non-draft, `UNSTABLE`; `c09aa18b8a2a84e3fa3d77dcd4b339d3575cbbe6` | reject macOS Dock/menu-bar mode");
   expect(read("docs/DECISIONS.md")).toContain("PR #362 | open, non-draft, `UNSTABLE`; `80ee0e3eac62067c14dd719d702ae1d7c55fdbe5` | adopt minimal per-part continuation environment parsing");
-  expect(read("tools/upstream_baseline.json")).toContain('"latestPullRequest": 1021');
-  expect(read("tools/upstream_baseline.json")).toContain('"latestPullRequestHead": "40a18698048ed388acf63d362ac2e54c873b4742"');
-  expect(read("tools/upstream_baseline.json")).toContain('"mainCommit": "065a478e380c75080d2d304db5db46915a160a92"');
-  expect(read("tools/upstream_baseline.json")).toContain('"latestNonPullRequestIssue": 1020');
+  const { reviewed } = readBaseline(resolve(root, "tools/upstream_baseline.json"));
+  const upstreamHistory = read("docs/UPSTREAM.md");
+  expect(upstreamHistory).toContain(reviewed.mainCommit);
+  expect(upstreamHistory).toContain(reviewed.latestPullRequestHead);
+  expect(upstreamHistory).toContain(`#${reviewed.latestPullRequest}`);
+  expect(upstreamHistory).toContain(`#${reviewed.latestNonPullRequestIssue}`);
   expect(read("docs/DEVELOPMENT.md")).toContain("do **not** sign in to ChatGPT");
   expect(read("docs/TEST_PLAN.md")).toContain("must never be reported as proof");
 });
