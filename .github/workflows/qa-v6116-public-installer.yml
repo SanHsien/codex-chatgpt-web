@@ -1,0 +1,32 @@
+name: Validate published v6.1.16 installer
+on:
+  push:
+    branches: [qa/v6.1.16-published-package]
+permissions:
+  contents: read
+jobs:
+  clean-install-x64:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch and identify the exact public installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not [Environment]::Is64BitOperatingSystem) { throw 'Expected Windows x64' }
+          $name = 'codex-web-gpt-6.1.16-win-x64.exe'
+          $destination = Join-Path $PWD 'launcher/artifacts'
+          New-Item -ItemType Directory -Path $destination -Force | Out-Null
+          gh release download v6.1.16 --repo SanHsien/codex-chatgpt-web --pattern $name --dir $destination
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to download public installer' }
+          $sha = (Get-FileHash -LiteralPath (Join-Path $destination $name)).Hash
+          if ($sha -cne 'C773464233FEE33F8BB4537256A3E852BAFC2E28D93609312000A9E4E1189B1A') { throw 'Unexpected public installer SHA-256' }
+          Write-Output "Public installer SHA-256: $sha"
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber
+      - name: Install and run the published launcher
+        shell: pwsh
+        run: node launcher/scripts/smoke-package.cjs
