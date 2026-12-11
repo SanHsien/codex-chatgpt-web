@@ -56,13 +56,13 @@
     "check:dependencies": "bun run scripts/check-dependency-freshness.ts --strict"
   },
   "dependencies": {
-    "@mixmark-io/domino": "2.2.0",
+    "@mixmark-io/domino": "2.3.0",
     "@modelcontextprotocol/sdk": "^1.31.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
-    "chromium-bidi": "12.1.0",
-    "fflate": "^0.8.2",
-    "playwright-core": "^1.62.0",
+    "chromium-bidi": "161.0.8214-0",
+    "fflate": "^0.8.4",
+    "playwright-core": "^1.66.0",
     "tiktoken": "1.0.22",
     "toml-eslint-parser": "1.0.3",
     "turndown": "7.2.0",

@@ -14,6 +14,23 @@ Review the exact proposed SHA and record evidence for:
 
 Do not claim browser, MCP, account, live-model, or packaged-release acceptance from source tests.
 
+## 2026-12-11 Windows candidate dependency refresh
+
+The first trial of Playwright 1.66.0 failed the BiDi import check against
+chromium-bidi 12.1.0. Playwright now imports the Chromium-generated layout.
+Pairing it with chromium-bidi 161.0.8214-0 resolved those imports. One run of
+the focused Windows fixtures, including offline Edge model selection, ended
+with 46 passing tests and one skip. The same run covered Domino 2.3.0 and
+fflate 0.8.4. Electron 45.7.0 reports embedded Node 24.23.0, so the launcher
+type definitions stay on the Node 24 line at 24.19.5.
+
+The earlier PR revision `c6e10de` passed clean Windows CI, including the
+installer smoke. Its local EXE contained cross-spawn 7.1.2; neither its
+standalone runtime nor its launcher archive contained glob. Electron Builder
+26.18.0 still selects the legacy build-only glob node. Its single-advisory
+exception was re-reviewed with the same bound and now expires on 2026-12-20
+(Taipei). This candidate still requires authenticated acceptance.
+
 ## 2026-12-06 Windows release dependency review
 
 Fixed in `4ca67a7` (2026-12-06). The public v6.1.16 installer contains

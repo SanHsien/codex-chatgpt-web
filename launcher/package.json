@@ -25,11 +25,11 @@
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
-    "electron": "45.5.0",
+    "electron": "45.7.0",
     "electron-builder": "^26.8.1",
     "typescript": "^5.9.3",
     "vite": "^6.4.6"

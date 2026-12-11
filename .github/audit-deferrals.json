@@ -6,8 +6,8 @@
       "url": "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g",
       "vulnerable_versions": "<=14.0.5",
       "severity": "moderate",
-      "reviewed": "2026-12-06",
-      "revisit": "2026-12-13",
+      "reviewed": "2026-12-11",
+      "revisit": "2026-12-20",
       "nodes": {
         "glob": "7.2.3"
       },

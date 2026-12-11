@@ -6,10 +6,10 @@
     "branch": "main"
   },
   "reviewed": {
-    "mainCommit": "065a478e380c75080d2d304db5db46915a160a92",
-    "latestPullRequest": 1021,
-    "latestPullRequestHead": "40a18698048ed388acf63d362ac2e54c873b4742",
-    "latestNonPullRequestIssue": 1020,
+    "mainCommit": "e32d3989bc26e84bc65d4397a318609acb21dfb2",
+    "latestPullRequest": 1036,
+    "latestPullRequestHead": "578af61a1d003a2e0c493502faed5bb22ee4afee",
+    "latestNonPullRequestIssue": 1043,
     "branches": [
       {
         "name": "fix/current-workspace-roots",
@@ -17,10 +17,10 @@
       },
       {
         "name": "main",
-        "commit": "065a478e380c75080d2d304db5db46915a160a92"
+        "commit": "e32d3989bc26e84bc65d4397a318609acb21dfb2"
       }
     ]
   },
-  "reviewedAt": "2026-11-28",
+  "reviewedAt": "2026-12-11",
   "status": "reviewed-not-merged"
 }
