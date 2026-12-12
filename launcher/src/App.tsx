@@ -718,6 +718,7 @@ function LauncherShell({
                 copy={copy}
                 devProfile={devProfile}
                 interactionMode={mcpTargetMode ?? snapshot.state.browserInteractionMode}
+                key={mcpTargetMode ?? snapshot.state.browserInteractionMode}
                 language={language}
                 onDone={() => {
                   setMcpTargetMode(null);
@@ -1326,11 +1327,7 @@ function McpSurface({
   );
   const [tunnelId, setTunnelId] = useState("");
   const [runtimeKey, setRuntimeKey] = useState("");
-  const [credentialsConfigured, setCredentialsConfigured] = useState(
-    interactionMode === snapshot.state.browserInteractionMode
-      ? snapshot.mcpCredentialsConfigured
-      : false,
-  );
+  const [credentialsConfigured, setCredentialsConfigured] = useState<boolean | null>(null);
   const [replacingCredentials, setReplacingCredentials] = useState(false);
   const [localBusy, setLocalBusy] = useState(false);
   const busy = localBusy || operation?.status === "running";
@@ -1346,6 +1343,16 @@ function McpSurface({
     },
   ], [copy, manualInteraction]);
   const guideMedia = MCP_GUIDE_MEDIA[step];
+
+  useEffect(() => {
+    let cancelled = false;
+    void api!.snapshot().then(fresh => {
+      if (!cancelled) setCredentialsConfigured(fresh.mcpCredentialsConfigured[interactionMode]);
+    }).catch(cause => {
+      if (!cancelled) setError(messageOf(cause));
+    });
+    return () => { cancelled = true; };
+  }, [interactionMode, setError]);
 
   const move = async (next: number) => {
     setStep(next);
@@ -1369,7 +1376,7 @@ function McpSurface({
     }
   };
   const install = async () => {
-    if (busy) return;
+    if (busy || credentialsConfigured === null) return;
     setLocalBusy(true);
     setError(null);
     try {
@@ -1467,7 +1474,7 @@ function McpSurface({
                 </SecondaryButton>
               </div>
             ) : null}
-            {step === 1 ? (
+            {step === 1 && credentialsConfigured !== null ? (
               credentialsConfigured && !replacingCredentials ? (
                 <div className="saved-credentials">
                   <NoticeRow icon="check" tone="success">
@@ -1574,12 +1581,14 @@ function McpSurface({
           <PrimaryButton
             disabled={
               busy
+              || credentialsConfigured === null
               || (!manualInteraction && !configuringInactiveMode && !snapshot.state.coreSetupComplete)
               || ((!credentialsConfigured || replacingCredentials) && (!tunnelId || !runtimeKey))
             }
             onClick={() => void install()}
           >
-            {busy ? copy.running : credentialsConfigured && !replacingCredentials ? copy.reconnect : copy.connect}
+            {busy || credentialsConfigured === null ? copy.running
+              : credentialsConfigured && !replacingCredentials ? copy.reconnect : copy.connect}
           </PrimaryButton>
         ) : null}
         {step === 2 ? (
