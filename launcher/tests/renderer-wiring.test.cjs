@@ -382,7 +382,7 @@ test("Bigger Context startup recommendation reuses the persisted setting and set
     appSource,
     /<BiggerContextRecommendation[\s\S]*?checked=\{snapshot\.state\.experimentalBiggerContext\}[\s\S]*?onClose=\{\(\) => setBiggerContextRecommendationOpen\(false\)\}/,
   );
-  assert.match(appSource, /<Switch checked=\{checked\} disabled=\{busy\} onChange=\{onChange\} \/>/);
+  assert.match(appSource, /<Switch checked=\{checked\} disabled=\{busy\} label=\{copy\.biggerContext\} onChange=\{onChange\} \/>/);
   assert.match(stylesSource, /\.bigger-context-recommendation-backdrop\s*\{[^}]*position:\s*fixed;/s);
   assert.doesNotMatch(stylesSource, /\.bigger-context-recommendation-backdrop\s*\{[^}]*backdrop-filter:/s);
 });
@@ -788,6 +788,9 @@ test("browser preference controls are translated, disabled in Zero Risk, and inv
         assert.ok(row);
         assert.equal(row.props.body, mode === "manual" ? copy[unavailable] : copy[body]);
         const control = visit(row).find(node => node.type === "Switch");
+        assert.equal(control.props.label, row.props.label);
+        const temporaryChat = visit(tree).find(node => node.type === "SettingRow" && node.props.label === copy.temporaryChats);
+        assert.equal(visit(temporaryChat).find(node => node.type === "Switch")?.props.label, copy.temporaryChats);
         assert.equal(control.props.checked, property === "autoApproveToolCalls" && mode === "manual" ? false : enabled);
         assert.equal(control.props.disabled, mode === "manual" || !configured
           || (property === "experimentalBiggerContext" && !available && !enabled));
