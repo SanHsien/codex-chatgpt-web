@@ -57,6 +57,15 @@ assistant content but no binding to the submitted turn. Commit `17dd9f8`
 adds counts and boolean ownership evidence at that failure boundary. Authenticated
 streaming, compaction, and the remaining account-bound release checks are open.
 
+Fixed in `42fb4ac` (2026-12-12). A source rerun showed one mounted assistant
+and one user that failed full-text identity matching after rendering. Automatic
+inline Browser-only sends now carry a separate per-send marker that conveys
+no tool authority. The existing ownership rule requires it to be visible,
+unique, and absent from the recorded baseline. The isolated native Codex
+turn received streaming commentary and its expected final answer with the
+rebuilt helper. The focused Edge marker fixture and 213 source regressions
+passed. The candidate installer still needs live verification of this change.
+
 ## 2026-12-11 Windows candidate dependency refresh
 
 The first trial of Playwright 1.66.0 failed the BiDi import check against
