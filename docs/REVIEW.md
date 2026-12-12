@@ -25,6 +25,10 @@ The regression reproduced the stale renderer state before the fix. Afterward,
 94 renderer and runtime-host tests passed, as did type checking and the
 renderer build. Packaged Full and Zero Risk account verification is pending.
 
+The strict dependency gate also surfaced a new Chromium BiDi build on the
+same version line. Commit `5583aaa` (2026-12-13) advances the exact pin to
+`161.0.8216-0`. The Playwright BiDi import compatibility test passed.
+
 ## 2026-12-12 v6.1.17 model selection and cancellation
 
 Fixed in `84e5e58` (2026-12-12). The published v6.1.16 browser smoke could
