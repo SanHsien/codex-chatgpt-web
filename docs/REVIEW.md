@@ -14,6 +14,24 @@ Review the exact proposed SHA and record evidence for:
 
 Do not claim browser, MCP, account, live-model, or packaged-release acceptance from source tests.
 
+## 2026-12-12 v6.1.17 model selection and cancellation
+
+Fixed in `84e5e58` (2026-12-12). The published v6.1.16 browser smoke could
+not verify the GPT-5.6 model picker. Model selection now accepts the renamed
+GPT-5.6 row, can expand a uniquely identified collapsed model group, and
+still verifies the selected family and effort before Send.
+
+The v6.1.16 launcher could leave Home busy after the last turn tab closed
+and could cut off a cancelled stream before the terminal event reached Codex.
+The launcher now derives Home readiness from active turns, preserves cancelled
+trace identities against replay, and allows the terminal stream to drain before
+aborting any remaining HTTP work. This also applies to the launcher quit path.
+
+The focused Edge picker, lifecycle and launcher browser-host suites passed
+13, 62 and 139 tests respectively. Two lifecycle tests were skipped by the
+suite. TypeScript checking passed. Account-bound streaming, cancellation and
+quit still require the packaged Windows acceptance run.
+
 ## 2026-12-11 Windows candidate dependency refresh
 
 The first trial of Playwright 1.66.0 failed the BiDi import check against
