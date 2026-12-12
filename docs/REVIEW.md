@@ -16,6 +16,13 @@ Do not claim browser, MCP, account, live-model, or packaged-release acceptance f
 
 ## 2026-12-13 v6.1.17 MCP credential status
 
+Fixed in `315de01` (2026-12-13). The launcher settings switches had no
+accessible names. Windows background automation could read the labels but
+could not distinguish the Temporary Chat switch from other switches.
+The switches now expose their translated labels. The regression failed
+before the fix. All 94 renderer and runtime-host tests and type checking
+passed after the fix. The packaged Windows accessibility check is pending.
+
 Fixed in `67cbf8a` (2026-12-13). Reopening the MCP wizard could show blank
 credential fields after a successful Full setup. The parent renderer kept
 the credential status from launcher startup. The wizard now reads saved
