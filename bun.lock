@@ -9,7 +9,7 @@
         "@modelcontextprotocol/sdk": "^1.31.0",
         "ajv": "8.20.0",
         "ajv-formats": "3.0.1",
-        "chromium-bidi": "161.0.8214-0",
+        "chromium-bidi": "161.0.8216-0",
         "fflate": "^0.8.4",
         "playwright-core": "^1.66.0",
         "tiktoken": "1.0.22",
@@ -65,7 +65,7 @@
 
     "call-bound": ["call-bound@1.0.4", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.2", "get-intrinsic": "^1.3.0" } }, "sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg=="],
 
-    "chromium-bidi": ["chromium-bidi@161.0.8214-0", "", { "dependencies": { "mitt": "^3.0.1", "zod": "^4.6.5" }, "peerDependencies": { "devtools-protocol": "*" } }, "sha512-cBm5Fue1S9rhBJ+jxeoqlsTgrmixiqfaeXqKghm5eoOIfUBD0FBviGzdTMPYOAQvOaIGb46++Chs9iFjsAXdUg=="],
+    "chromium-bidi": ["chromium-bidi@161.0.8216-0", "", { "dependencies": { "mitt": "^3.0.1", "zod": "^4.6.5" }, "peerDependencies": { "devtools-protocol": "*" } }, "sha512-lT379NQoWLlFLRYNSULf8E51Uy31LtVu5eDqLVeAWtaSskY117NPV0OV/vGyC0zQsHhaUC+04Unc6XzCMMzpTA=="],
 
     "content-disposition": ["content-disposition@1.1.0", "", {}, "sha512-5jRCH9Z/+DRP7rkvY83B+yGIGX96OYdJmzngqnw2SBSxqCFPd0w2km3s5iawpGX8krnwSGmF0FW5Nhr0Hfai3g=="],
 
