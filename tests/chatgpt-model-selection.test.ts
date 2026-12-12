@@ -125,6 +125,8 @@ test("coexisting Latest and 6 rows resolve 6 to explicit 6 and 6.2 to Latest wit
           count: async () => hits.length,
           getAttribute: async () => { matched.push(...hits); return "true"; },
           waitFor: async () => { throw new Error("unexpected wait"); },
+          // This fixture only has exact radio labels. The browser fixture exercises title markup.
+          or() { return this; },
         };
       },
       locator: () => ({ count: async () => 1, getAttribute: async () => "true" }),
