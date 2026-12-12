@@ -1493,12 +1493,16 @@ class BrowserHost {
     const contents = this.activeView()?.webContents;
     const selected = this.selectedTurnTab();
     const manualInteraction = browserInteractionModeFor(this) === "manual";
+    const homeState = this.state.status === "running" && !this.activeTraceId && !this.manualOperation
+      ? { ...this.state, status: this.state.authenticated ? "ready" : "signed-out",
+          message: this.state.authenticated ? "ChatGPT is ready" : "Sign in to ChatGPT" }
+      : this.state;
     const homeTab = {
       id: "home",
       traceId: null,
-      title: manualInteraction ? "ChatGPT" : this.state.title || "ChatGPT",
-      status: this.state.status,
-      loading: this.state.loading === true,
+      title: manualInteraction ? "ChatGPT" : homeState.title || "ChatGPT",
+      status: homeState.status,
+      loading: homeState.loading === true,
       active: this.selectedTabId === "home",
       closable: false,
     };
@@ -1512,8 +1516,8 @@ class BrowserHost {
           loading: selected.loading,
         }
       : manualInteraction
-        ? { ...this.state, title: "ChatGPT" }
-        : this.state;
+        ? { ...homeState, title: "ChatGPT" }
+        : homeState;
     return {
       ...readBrowserNavigationState(contents, {
         ...state,

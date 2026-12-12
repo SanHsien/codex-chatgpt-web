@@ -541,7 +541,10 @@ function registerIpc({ logger, stateStore }) {
       automatic: runtimeHost.setupConnectorName(),
       manual: runtimeHost.setupConnectorName("manual"),
     },
-    mcpCredentialsConfigured: runtimeHost?.mcpCredentialsConfigured() ?? false,
+    mcpCredentialsConfigured: {
+      automatic: runtimeHost?.mcpCredentialsConfigured("automatic") ?? false,
+      manual: runtimeHost?.mcpCredentialsConfigured("manual") ?? false,
+    },
     logs: logger.recent(),
     urls: { github: GITHUB_URL, x: X_URL, connectors: CONNECTORS_URL, tunnels: TUNNELS_URL, keys: KEYS_URL },
     platform: process.platform,

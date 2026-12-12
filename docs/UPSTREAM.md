@@ -1,5 +1,34 @@
 # Upstream tracking
 
+## 2026-12-11: 065a478..e32d398 (v6.2.2)
+
+Reviewed 13 commits, PRs #1022, #1024, #1028, #1034 and #1036, and the
+non-PR reports through #1043. The Windows dependency patch stays independent
+of changes to live browser behavior and workspace authority.
+
+| Change | Windows fork disposition |
+| --- | --- |
+| `ad65f15` | Already covered by the fork's 6.1.17 candidate. Retain cross-spawn 7.1.2, minimatch 11.0.10, tar 8.1.3 and the expiring one-node glob policy. The upstream audit filter grants a wider exception to build-only dependencies. |
+| `f717148`, `3b666c1`, `d9f98fd` (#1022, #1023, #1024, #1035) | Review as one picker group when the installed Windows candidate encounters the changed menu. Cover the retirement subtitle, keyboard activation, the renamed row and the collapsed older-model group. |
+| `32290ff`, `b693aca` (#1027, #1030, #1032, #1034) | Defer the attachment group until Windows can verify both renamed previews and PNG/JPEG-to-WebP conversion. Port against the fork's existing per-turn file ownership rules and test same-stem collisions. |
+| `d574aaf`, `ffbf392` (#1020, #1037) | Track Pro staging and size rejection separately. Pro staging requires an eligible account. Cancelled-stream recognition requires a Windows fixture that proves the service rejection belongs to the current submission. |
+| `d8cd542` (#1036) | Bounded Unicode fix. Defer out of the dependency patch and port with the compaction-v1 regression case in the next product change. |
+| `bbfa7c5` (#1021) | Defer workspace recovery across a Companion Page snapshot pending a signed-in Windows reproduction and native rollout evidence for the same turn. |
+| `ea1e289`, `7e18e52`, `e32d398` | Skip the duplicate integration merge and upstream release markers. |
+| #1028 | Closed without merge. No independent Windows fix selected. |
+
+Other Windows evidence to track in [ROADMAP](../ROADMAP.md):
+
+- #1026 model submit, #1029 final/stream alignment, and #1031 missing file href need an isolated fork reproduction.
+- #1038 concerns policy denial in Full mode. Any port must preserve the native permissions boundary.
+- #1040 cancellation/credential retirement and #1041 Luna-only picker discovery need targeted fixtures before changing the fork's cancellation or picker behavior.
+- #1043 is a control-server error classification report. Revisit with a contract for malformed requests.
+- #1025, #1039, and #1042 report macOS results. Keep #1042 separate from the fork's existing Windows catalog-verification evidence.
+
+Observed main `e32d3989bc26e84bc65d4397a318609acb21dfb2`, PR #1036
+head `578af61a1d003a2e0c493502faed5bb22ee4afee`, issue #1043, and
+branches `main` and `fix/current-workspace-roots@adabeb16`.
+
 ## 2026-11-28: issue #1020 and PR #1021
 
 [Issue #1020](https://github.com/miuuyy/codex-chatgpt-web/issues/1020) reports oversized multipart compaction stages on a Business account with Pro. The fork likewise plans stages against the `max` budget when Pro is available. The installed account reports no Pro support, so the reported account-specific composer failure remains unverified. Defer changes to the staging policy until a reproducible fixture and an eligible account are available.

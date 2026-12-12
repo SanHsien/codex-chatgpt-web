@@ -698,18 +698,44 @@ test("Interrupt cancels a detached structured compaction by exact native turn id
   }
 });
 
+test("Windows cancellation lets the terminal response drain before aborting stuck HTTP streams", async () => {
+  const turns = new HttpTurnCounter();
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  let signal!: AbortSignal;
+  const response = await turns.track(async abort => {
+    signal = abort;
+    return new Response(new ReadableStream<Uint8Array>({
+      start(controller) { stream = controller; },
+    }));
+  }, undefined, "win32", "responses");
+
+  const cancellation = turns.cancelAll(new Error("Launcher cancellation"), 500);
+  stream.enqueue(new TextEncoder().encode("event: response.failed\n\n"));
+  stream.close();
+
+  expect(await response.text()).toBe("event: response.failed\n\n");
+  expect(await cancellation).toBe(1);
+  expect(signal.aborted).toBe(false);
+  expect(turns.count()).toBe(0);
+});
+
 test("authenticated lifecycle control cancels orphaned browser turns", async () => {
   const config = { ...defaultConfig("browser-only"), port: 0 };
   const server = startServer(config);
   let cancelled = 0;
+  let rejectBrowser!: (reason: Error) => void;
+  const browser = new Promise<string>((_, reject) => { rejectBrowser = reject; });
   chatGptTurnSessions.clear();
   chatGptTurnSessions.getOrCreate("orphan", () => ({
     mode: "read-only",
-    browser: new Promise<string>(() => {}),
-    physicalSettlement: Promise.resolve(),
+    browser,
+    physicalSettlement: browser.then(() => undefined, () => undefined),
     trace: new ChatGptTraceFeed(),
     text: new ChatGptTextFeed(),
-    cancel: () => { cancelled += 1; },
+    cancel: reason => {
+      cancelled += 1;
+      rejectBrowser(reason ?? new Error("Test browser cancelled"));
+    },
   }));
 
   try {

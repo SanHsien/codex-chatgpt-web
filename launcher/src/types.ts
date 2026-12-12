@@ -120,7 +120,7 @@ export interface LauncherSnapshot {
   browser: BrowserState | null;
   connectorName: string;
   connectorNames: Record<BrowserInteractionMode, string>;
-  mcpCredentialsConfigured: boolean;
+  mcpCredentialsConfigured: Record<BrowserInteractionMode, boolean>;
   logs: LogRecord[];
   urls: {
     github: string;

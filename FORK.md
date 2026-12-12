@@ -12,14 +12,12 @@ retained in [LICENSE](LICENSE).
 - Upstream default branch: `main`
 - Reviewed upstream baseline: `860fa576eb47d9e20d7d8289235bfea94392d2fd` (upstream `main` / `v6.1.17`, PR #934, issue #933; see [tools/upstream_baseline.json](tools/upstream_baseline.json) and [docs/UPSTREAM.md](docs/UPSTREAM.md))
 - Baseline meaning: reviewed history, not merged or automatically adopted
-- Adopted source version: upstream 6.1.13 (`0901b9fb1976b4a984c7e9b4082c2868767bbf7c`, adopted 2026-10-25; see [docs/DECISIONS.md](docs/DECISIONS.md)); the working tree is the fork-local `6.1.16`, which includes GPT-6.2 Sol routes and fixes virtualized and hidden-history turn binding.
-- Published release version: `v5.0.6` Windows release identity, installer, and updater pin
+- Adopted source version: upstream 6.1.13 (`0901b9fb1976b4a984c7e9b4082c2868767bbf7c`, adopted 2026-10-25; see [docs/DECISIONS.md](docs/DECISIONS.md)); the working tree is the fork-local `6.1.17`.
+- Latest public Windows release: [`v6.1.16`](https://github.com/SanHsien/codex-chatgpt-web/releases/tag/v6.1.16).
+- Reviewed version pin for the PowerShell installer and launcher updater: `v5.0.6`.
 
-This fork uses the reviewed upstream `v5.0.6` release identity for its own Windows release. That
-identity does not assert source or artifact byte-equivalence with upstream; the fork's published
-assets, installer, updater, support, and release records belong to `SanHsien/codex-chatgpt-web`.
-Separating the adopted source version (6.1.13, fork-local 6.1.16) from the published release version (`v5.0.6`) is an
-intentional release boundary (see [docs/DECISIONS.md](docs/DECISIONS.md#2026-10-25-6x-adoption-stage-c-upstream-614-6113-0901b9f)).
+The fork's published Windows assets belong to `SanHsien/codex-chatgpt-web`. For the difference
+between public release visibility and installer migration, see [release validation](docs/release-validation.md).
 
 Follow-up work and pending tasks are tracked exclusively in [ROADMAP.md](ROADMAP.md).
 

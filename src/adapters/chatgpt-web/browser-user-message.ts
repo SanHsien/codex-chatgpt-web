@@ -67,17 +67,20 @@ export function readChatGptUserMessage(
 export function chatGptUserMessageHasToken(element: Element, token: string): boolean {
   // textContent concatenates BR/block boundaries with the next word.
   // Read rendered boundaries, but inspect all source text for ambiguity.
+  const readOnly = token.startsWith("cgw_send_");
   const raw = element.textContent ?? "";
-  const candidates = [...raw.matchAll(/turn_[A-Za-z0-9_-]{32}/g)];
+  const candidates = [...raw.matchAll(readOnly ? /cgw_send_[a-f0-9]{32}/g : /turn_[A-Za-z0-9_-]{32}/g)];
   const visible = (element as HTMLElement).innerText;
-  const tokens = visible
-    .match(/(?<![A-Za-z0-9_-])turn_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g) ?? [];
+  const tokens = visible.match(readOnly
+    ? /(?<![A-Za-z0-9_-])cgw_send_[a-f0-9]{32}(?![A-Za-z0-9_-])/g
+    : /(?<![A-Za-z0-9_-])turn_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g) ?? [];
   const matching = candidates.filter(candidate => candidate[0] === token);
   if (tokens.length !== 1 || tokens[0] !== token || matching.length !== 1) return false;
 
   // Expanded prompts can retain hidden history in the same renderer. Ignore its older
   // tokens only when the sole visible token is also the only token in the final bridge contract.
   if (candidates.length > 1) {
+    if (readOnly) return false;
     const resumeToken = (text: string): string | undefined => {
       const start = text.lastIndexOf("<codex_transport_resume>");
       if (start < 0) return;

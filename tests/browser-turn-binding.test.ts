@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chromium, type Browser, type Locator, type Page } from "playwright-core";
 import { ChatGptBrowserWorker, ChatGptBrowserDiagnostics } from "../src/adapters/chatgpt-web/browser-worker";
+import { chatGptUserMessageHasToken } from "../src/adapters/chatgpt-web/browser-user-message";
 import { chatGptHtmlToMarkdown, ChatGptMarkdownBuffer } from "../src/adapters/chatgpt-web/markdown";
 import { readFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -476,6 +477,26 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("rich-text rebind requires th
       await page.close();
     }
   } finally { await closeTestContexts(); }
+}, 20_000);
+
+test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("Browser-only ownership uses one visible non-authorizing marker despite rich text", async () => {
+  const page = await browser.newPage();
+  try {
+    const marker = "cgw_send_" + "a".repeat(32);
+    const other = "cgw_send_" + "b".repeat(32);
+    const cases = [
+      [`<p>Reformatted <strong>user text</strong></p><p>Transport marker: ${marker}</p>`, true],
+      [`<p>${other}</p>`, false],
+      [`<p>${marker}</p><p hidden>${other}</p>`, false],
+      [`<p style="opacity:0">${marker}</p>`, false],
+    ] as const;
+    for (const [markup, expected] of cases) {
+      await page.setContent(`<main>${markup}</main>`);
+      expect(await page.locator("main").evaluate(chatGptUserMessageHasToken, marker)).toBe(expected);
+    }
+  } finally {
+    await page.context().close();
+  }
 }, 20_000);
 
 test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("rebind reads token boundaries across rendered lines without accepting hidden or ambiguous tokens", async () => {

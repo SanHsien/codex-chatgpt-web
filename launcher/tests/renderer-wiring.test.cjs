@@ -382,7 +382,7 @@ test("Bigger Context startup recommendation reuses the persisted setting and set
     appSource,
     /<BiggerContextRecommendation[\s\S]*?checked=\{snapshot\.state\.experimentalBiggerContext\}[\s\S]*?onClose=\{\(\) => setBiggerContextRecommendationOpen\(false\)\}/,
   );
-  assert.match(appSource, /<Switch checked=\{checked\} disabled=\{busy\} onChange=\{onChange\} \/>/);
+  assert.match(appSource, /<Switch checked=\{checked\} disabled=\{busy\} label=\{copy\.biggerContext\} onChange=\{onChange\} \/>/);
   assert.match(stylesSource, /\.bigger-context-recommendation-backdrop\s*\{[^}]*position:\s*fixed;/s);
   assert.doesNotMatch(stylesSource, /\.bigger-context-recommendation-backdrop\s*\{[^}]*backdrop-filter:/s);
 });
@@ -435,13 +435,23 @@ test("installed integration can connect MCP while the native catalog refresh is 
   const translated = { exports: {} };
   vm.runInNewContext(transpile(fs.readFileSync(path.join(launcherRoot, "src", "i18n.ts"), "utf8"), "i18n.ts"), translated);
   let connected = 0;
+  let hookIndex = 0;
+  let hookValues = [];
+  let mountEffects = [];
+  const mcpAvailability = { automatic: true, manual: false };
   const sandbox = {
     element: (type, props, ...children) => ({ type, props: props ?? {}, children }),
-    useState: value => [value, () => {}], useMemo: callback => callback(), useEffect() {},
+    useState(value) {
+      const index = hookIndex++;
+      if (!(index in hookValues)) hookValues[index] = value;
+      return [hookValues[index], next => { hookValues[index] = next; }];
+    },
+    useMemo: callback => callback(), useEffect: callback => { mountEffects.push(callback); },
     React: { Fragment: "Fragment" },
     AnimatePresence: "AnimatePresence", motion: { section: "section" }, PANEL_TRANSITION: {},
     MCP_GUIDE_MEDIA: ["fixture", "fixture", "fixture"], messageOf: String,
-    api: { setupMcp: async () => { connected++; }, snapshot: async () => ({ state: {} }), setMcpStep: async () => ({}) },
+    api: { setupMcp: async input => { assert.equal(input.replace, false); connected++; },
+      snapshot: async () => ({ state: {}, mcpCredentialsConfigured: mcpAvailability }), setMcpStep: async () => ({}) },
   };
   for (const name of ["ContentSurface", "SectionHeading", "SetupRow", "PrimaryButton", "SecondaryButton", "NoticeRow", "Icon", "DoctorSummary", "FieldRow", "ZeroRiskModelMenu", "McpMark", "TutorialVideo"]) sandbox[name] = name;
   vm.runInNewContext(transpile(surfaces, "surfaces.tsx") + "\nrenderSetup = SetupSurface; renderMcp = McpSurface;", sandbox);
@@ -452,13 +462,29 @@ test("installed integration can connect MCP while the native catalog refresh is 
     for (const installed of [false, true]) {
       const snapshot = { state: { browserInteractionMode: "automatic", coreSetupComplete: installed,
         codexCatalogVerified: false, codexRestartRequired: true, mcpGuideStep: 1 },
-        smokePassed: true, mcpCredentialsConfigured: true };
+        smokePassed: true, mcpCredentialsConfigured: false };
       const base = { snapshot, copy, devProfile: false, operation: null, updateState() {}, setError(error) { if (error) throw new Error(error); } };
       const setup = visit(sandbox.renderSetup({ ...base, activateBrowser: async () => {}, browser: { authenticated: true }, showMcp() {} }));
       assert.equal(setup.find(node => node.type === "SetupRow" && node.props.index === 3).props.complete, installed);
       assert.equal(setup.find(node => node.props.className === "next-surface-row").props.disabled, !installed);
       assert.ok(setup.some(node => node.type === "NoticeRow" && node.children.includes(copy.restartCodex)));
-      const mcp = visit(sandbox.renderMcp({ ...base, language, interactionMode: "automatic", onDone() {} }));
+      const renderMcp = (interactionMode) => {
+        hookIndex = 0;
+        return visit(sandbox.renderMcp({ ...base, language, interactionMode, onDone() {} }));
+      };
+      for (const mode of ["manual", "automatic"]) {
+        hookValues = [];
+        mountEffects = [];
+        renderMcp(mode);
+        for (const effect of mountEffects) effect();
+        await Promise.resolve();
+        if (mode === "manual") {
+          const manual = renderMcp(mode);
+          assert.ok(manual.some(node => node.type === "input" && node.props.type === "password"));
+          assert.ok(manual.some(node => node.type === "PrimaryButton" && node.children.includes(copy.connect) && node.props.disabled));
+        }
+      }
+      const mcp = renderMcp("automatic");
       const connect = mcp.find(node => node.type === "PrimaryButton" && node.children.includes(copy.reconnect));
       assert.ok(connect);
       assert.equal(connect.props.disabled, !installed);
@@ -762,6 +788,9 @@ test("browser preference controls are translated, disabled in Zero Risk, and inv
         assert.ok(row);
         assert.equal(row.props.body, mode === "manual" ? copy[unavailable] : copy[body]);
         const control = visit(row).find(node => node.type === "Switch");
+        assert.equal(control.props.label, row.props.label);
+        const temporaryChat = visit(tree).find(node => node.type === "SettingRow" && node.props.label === copy.temporaryChats);
+        assert.equal(visit(temporaryChat).find(node => node.type === "Switch")?.props.label, copy.temporaryChats);
         assert.equal(control.props.checked, property === "autoApproveToolCalls" && mode === "manual" ? false : enabled);
         assert.equal(control.props.disabled, mode === "manual" || !configured
           || (property === "experimentalBiggerContext" && !available && !enabled));

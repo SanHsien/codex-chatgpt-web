@@ -1569,6 +1569,7 @@ interface ChatGptSubmissionDomCache {
 
 // Inline links carry their own search targets; only the outer one is the whole message.
 const CHATGPT_USER_CONTENT_SELECTOR = "[data-user-message-bubble] [data-search-result-target]:not([data-search-result-target] [data-search-result-target])";
+const CHATGPT_SEND_MARKER_LABEL = "Transport marker (do not include it in the answer): ";
 
 class ChatGptTurnBindingError extends Error {
   constructor(message: string, readonly bindingEvidence: {
@@ -1576,6 +1577,9 @@ class ChatGptTurnBindingError extends Error {
     ownerFound: boolean;
     tokenMode: boolean;
     laterUserCount: number;
+    mountedAssistantCount: number;
+    pairedAssistantFound: boolean;
+    foreignCandidateCount: number;
   }) { super(message); }
 }
 
@@ -3291,7 +3295,7 @@ export class ChatGptBrowserWorker {
     // running generation acknowledges Send. A lone remounted answer is never evidence.
     const { observation, owner } = await this.proveTurnOwner(page, baseline, signal, false);
     if (resolveTurnBinding(observation, baseline, owner).kind === "ABORT") {
-      throw this.competingTurnError(observation, baseline, owner, "ChatGPT opened another user turn after the submitted user");
+      throw this.turnBindingError(observation, baseline, owner, "ChatGPT opened another user turn after the submitted user");
     }
     if (owner) baseline.acceptedUserIdentity = owner;
     const evidence = submissionEvidence(observation, baseline, owner, state.visibleStopButtonCount > 0);
@@ -3372,8 +3376,11 @@ export class ChatGptBrowserWorker {
     acknowledgedStages: readonly ChatGptAcknowledgedMultipartStage[] = [],
     turnToken?: string,
   ): Promise<ChatGptSubmissionBaseline> {
-    if (turnToken !== undefined && (!/^turn_[A-Za-z0-9_-]{32}$/.test(turnToken) || !submittedText?.includes(turnToken))) {
-      throw new Error("ChatGPT submission identity does not match its prepared prompt");
+    if (turnToken !== undefined) {
+      const hasIdentity = turnToken.startsWith("cgw_send_")
+        ? /^cgw_send_[a-f0-9]{32}$/.test(turnToken) && submittedText?.endsWith(`\n\n${CHATGPT_SEND_MARKER_LABEL}${turnToken}`)
+        : /^turn_[A-Za-z0-9_-]{32}$/.test(turnToken) && submittedText?.includes(turnToken);
+      if (!hasIdentity) throw new Error("ChatGPT submission identity does not match its prepared prompt");
     }
     const userTurns = page.locator(CHATGPT_USER_TURN_SELECTOR);
     const responseTurns = page.locator(CHATGPT_ASSISTANT_TURN_SELECTOR);
@@ -3486,7 +3493,7 @@ export class ChatGptBrowserWorker {
       let identity: string | undefined;
       if (proof) {
         const decision = resolveTurnBinding(proof.observation, observationBaseline, proof.owner);
-        if (decision.kind === "ABORT") throw this.competingTurnError(proof.observation, observationBaseline, proof.owner, "ChatGPT opened another user turn after the submitted user");
+        if (decision.kind === "ABORT") throw this.turnBindingError(proof.observation, observationBaseline, proof.owner, "ChatGPT opened another user turn after the submitted user");
         if (decision.kind === "BIND") identity = decision.identity;
       } else if (!groupLayout) {
         // Legacy layout: unchanged behavior.
@@ -3520,7 +3527,9 @@ export class ChatGptBrowserWorker {
       // observation can prove it is still missing; the explicit turn deadline remains above.
       if (Date.now() >= responseDeadline
         && !chatGptExternalProgressSuppressesDomHealth(progress, Date.now())) {
-        throw new Error("ChatGPT accepted the message but did not expose its assistant turn in the DOM");
+        const message = "ChatGPT accepted the message but did not expose its assistant turn in the DOM";
+        if (proof) throw this.turnBindingError(proof.observation, observationBaseline, proof.owner, message);
+        throw new Error(message);
       }
       await this.waitForTurnDomOrExternalProgress(
         observationPage,
@@ -3628,17 +3637,22 @@ export class ChatGptBrowserWorker {
   }
 
   /** Diagnostics carry counts and booleans only: never text, tokens or identities. */
-  private competingTurnError(
+  private turnBindingError(
     observation: TurnObservation,
     baseline: ChatGptSubmissionBaseline,
     owner: string | undefined,
     message: string,
   ): ChatGptTurnBindingError {
+    const candidates = observation.users.filter(user => !baseline.initialTurnIdentities.includes(user.identity));
+    const ownerPosition = observation.users.findIndex(user => user.identity === owner);
     return new ChatGptTurnBindingError(message, {
-      candidateCount: observation.users.filter(user => !baseline.initialTurnIdentities.includes(user.identity)).length,
+      candidateCount: candidates.length,
       ownerFound: owner !== undefined,
       tokenMode: baseline.turnToken !== undefined,
-      laterUserCount: observation.users.length - observation.users.findIndex(user => user.identity === owner) - 1,
+      laterUserCount: ownerPosition >= 0 ? observation.users.length - ownerPosition - 1 : 0,
+      mountedAssistantCount: observation.responses.length,
+      pairedAssistantFound: owner !== undefined && observation.responses.includes(owner.replace("group:user:", "group:assistant:")),
+      foreignCandidateCount: candidates.filter(user => user.foreign).length,
     });
   }
 
@@ -3667,7 +3681,7 @@ export class ChatGptBrowserWorker {
     const decision = resolveTurnBinding(observation, baseline, owner);
     if (decision.kind === "WAIT") return binding;
     if (decision.kind === "ABORT") {
-      throw this.competingTurnError(observation, baseline, owner,
+      throw this.turnBindingError(observation, baseline, owner,
         "ChatGPT opened another user turn while the bound assistant response was detached");
     }
     if (decision.identity === binding.identity) return binding;
@@ -5529,7 +5543,16 @@ export class ChatGptBrowserWorker {
     const requestedMode = resolveChatGptWebModelMode(turn.modelId, turn.reasoning, browserCapabilities);
     const prepare = reuseConversation ? turn.prepareResume : turn.prepare;
     if (!prepare) throw new Error("The retained ChatGPT conversation has no continuation prompt");
-    const prepared = await prepare();
+    const draft = await prepare();
+    // Browser-only messages have no MCP turn token. The rendered user bubble can
+    // reformat the prompt, so bind this automatic Send with a separate, non-authorizing marker.
+    const sendMarker = this.config.browserHost === "launcher" && !requestedMode.localTools
+      && !draft.turnToken && !draft.multipart ? `cgw_send_${randomUUID().replaceAll("-", "")}` : undefined;
+    const prepared = sendMarker ? {
+      ...draft,
+      text: `${draft.text}\n\n${CHATGPT_SEND_MARKER_LABEL}${sendMarker}`,
+      turnToken: sendMarker,
+    } : draft;
     const diagnostics = new ChatGptBrowserDiagnostics(
       turn.traceId,
       this.config.browserDiagnosticsPath ?? join(getConfigDir(), "diagnostics", "browser-turns"),

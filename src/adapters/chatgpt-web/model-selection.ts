@@ -11,6 +11,10 @@ function familyError(family: ChatGptWebModelFamily, cause?: unknown): ChatGptWeb
   );
 }
 
+// ChatGPT puts a localized retirement notice beside the model title in the same radio row.
+const modelTitle = '> [data-menu-row-content] > div:only-of-type > span:first-child:not([hidden], [aria-hidden="true"])';
+const noticeRow = '[role="menuitemradio"]:not([aria-label], [aria-labelledby])';
+
 async function familyOption(menu: EffortMenu, family: ChatGptWebModelFamily, effort?: ChatGptWebAdapterEffort) {
   // The explicit picker lists Sol and Astra together, beside GPT-6.1. Select
   // the requested name before consulting the legacy shared-family selector.
@@ -39,10 +43,20 @@ async function familyOption(menu: EffortMenu, family: ChatGptWebModelFamily, eff
     });
     if (await versioned.count() > 0) return versioned;
   }
+  if (family === "5.6") {
+    const sol = menu.menu.getByRole("menuitemradio", {
+      name: /^GPT[-\s]?5\.6\s+Sol(?:\s+Pro)?$/i, exact: true, includeHidden: true,
+    }).or(menu.menu.locator(
+      noticeRow + `:has(${modelTitle}:is(:text-is("GPT-5.6 Sol"), :text-is("GPT-5.6 Sol Pro")) + span:last-child)`,
+    ));
+    if (await sol.count() > 0) return sol;
+    return menu.menu.getByRole("menuitemradio", {
+      name: /^GPT[-\s]?5\.6$/i, exact: true, includeHidden: true,
+    }).or(menu.menu.locator(noticeRow + `:has(${modelTitle}:text-is("GPT-5.6") + span:last-child)`));
+  }
   return menu.menu.getByRole("menuitemradio", {
-    name: family === "5.6" ? /^GPT[-\s]?5\.6\s+Sol(?:\s+Pro)?$/i
-      // Simplified/Traditional Chinese and Japanese share 最新; Korean uses 최신.
-      : /^(?:Latest|最新|최신)$/i,
+    // Simplified/Traditional Chinese and Japanese share 最新; Korean uses 최신.
+    name: /^(?:Latest|最新|최신)$/i,
     exact: true,
     includeHidden: true,
   });
@@ -56,7 +70,7 @@ export async function selectChatGptModelFamily(
   effort?: ChatGptWebAdapterEffort,
 ): Promise<EffortMenu> {
   try {
-    const option = await familyOption(menu, family, effort);
+    let option = await familyOption(menu, family, effort);
     if (await option.count() > 1) throw familyError(family);
     if (await option.count() === 1 && await option.getAttribute("aria-checked") === "true") return menu;
     // The attached radio rows are inert while this composer-owned advanced view is collapsed.
@@ -74,8 +88,28 @@ export async function selectChatGptModelFamily(
       if (await powerView.count() !== 0 || await trigger.count() !== 1) throw familyError(family);
       if (await trigger.getAttribute("aria-expanded") === "false") await trigger.click({ timeout: 5_000 });
     }
+    option = await familyOption(menu, family, effort);
+    if (family === "5.6" && !await option.isVisible()) {
+      const advanced = menu.menu.locator(':scope[data-model-picker-view="advanced"], [data-model-picker-view="advanced"]');
+      const collapsed = advanced.locator(
+        '[role="menuitem"][aria-expanded="false"]:not([data-model-picker-view-toggle], [data-reasoning-slider])'
+        + ':not([inert] *, [aria-hidden="true"] *)',
+      ).filter({ visible: true });
+      if (await collapsed.count() === 1) {
+        if (await collapsed.getAttribute("data-radix-collection-item") !== null) {
+          await collapsed.press("Enter", { timeout: 5_000 });
+        } else {
+          await collapsed.click({ timeout: 5_000 });
+        }
+        option = await familyOption(menu, family, effort);
+      }
+    }
     await option.waitFor({ state: "visible", timeout: 5_000 });
-    await option.click({ timeout: 5_000 });
+    if (await option.getAttribute("data-radix-collection-item") !== null) {
+      await option.press("Enter", { timeout: 5_000 });
+    } else {
+      await option.click({ timeout: 5_000 });
+    }
     // Choosing a family returns the open picker to its slider. Keep that surface:
     // Escape followed by an immediate reopen races the outgoing menu's cleanup.
     // Activation reuses the open menu and verifies its owner before returning it.

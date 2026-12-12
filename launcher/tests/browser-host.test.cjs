@@ -4370,3 +4370,16 @@ test("hidden-window tabs keep foreground renderer priority so the idle document 
   assert.ok(configured < main.indexOf("await app.whenReady();"),
     "switches only take effect when appended before the app is ready");
 });
+
+test("home becomes ready after the last running tab closes", () => {
+  const fixture = {
+    activeView: () => null,
+    selectedTurnTab: () => null,
+    state: { status: "running", authenticated: true, title: "ChatGPT", message: "ChatGPT is working" },
+    selectedTabId: "home",
+    turnTabs: new Map(),
+  };
+  const snapshot = BrowserHost.prototype.snapshot.call(fixture);
+  assert.equal(snapshot.status, "ready");
+  assert.equal(snapshot.tabs[0].status, "ready");
+});

@@ -14,6 +14,123 @@ Review the exact proposed SHA and record evidence for:
 
 Do not claim browser, MCP, account, live-model, or packaged-release acceptance from source tests.
 
+## 2026-12-13 v6.1.17 MCP credential status
+
+Fixed in `315de01` (2026-12-13). The launcher settings switches had no
+accessible names. Windows background automation could read the labels but
+could not distinguish the Temporary Chat switch from other switches.
+The switches now expose their translated labels. The regression failed
+before the fix. All 94 renderer and runtime-host tests and type checking
+passed after the fix. The packaged Windows accessibility check is pending.
+
+Fixed in `67cbf8a` (2026-12-13). Reopening the MCP wizard could show blank
+credential fields after a successful Full setup. The parent renderer kept
+the credential status from launcher startup. The wizard now reads saved
+credential status for the selected interaction mode when it opens. An
+unconfigured Zero Risk profile still asks for its own credentials.
+The regression reproduced the stale renderer state before the fix. Afterward,
+94 renderer and runtime-host tests passed, as did type checking and the
+renderer build. Packaged Full and Zero Risk account verification is pending.
+
+The strict dependency gate also surfaced a new Chromium BiDi build on the
+same version line. Commit `5583aaa` (2026-12-13) advances the exact pin to
+`161.0.8216-0`. The Playwright BiDi import compatibility test passed.
+
+## 2026-12-12 v6.1.17 model selection and cancellation
+
+Fixed in `84e5e58` (2026-12-12). The published v6.1.16 browser smoke could
+not verify the GPT-5.6 model picker. Model selection now accepts the renamed
+GPT-5.6 row, can expand a uniquely identified collapsed model group, and
+still verifies the selected family and effort before Send.
+
+The v6.1.16 launcher could leave Home busy after the last turn tab closed
+and could cut off a cancelled stream before the terminal event reached Codex.
+The launcher now derives Home readiness from active turns, preserves cancelled
+trace identities against replay, and allows the terminal stream to drain before
+aborting any remaining HTTP work. This also applies to the launcher quit path.
+
+The focused Edge picker, lifecycle and launcher browser-host suites passed
+13, 62 and 139 tests respectively. Two lifecycle tests were skipped by the
+suite. TypeScript checking passed. Account-bound streaming, cancellation and
+quit still require the packaged Windows acceptance run.
+
+Fixed in `2bcfd99` (2026-12-12). The first packaged v6.1.17 candidate still
+failed model selection when the live Traditional Chinese picker combined
+the GPT-5.6 title with a retirement notice in a single accessible name.
+The corrected selector matches the visible model title in that row. On
+Windows 11, the rebuilt browser helper used the same isolated signed-in
+launcher and returned the expected browser smoke marker at High effort.
+The next packaged candidate still needs its own smoke run.
+
+The legacy launcher cannot update beyond its compiled version pin. The
+standalone PowerShell updater now accepts a local x64 installer and its
+reviewed SHA-256, then uses the existing per-user NSIS install and relaunch
+path. Windows PowerShell 5.1 rejected both an incorrect digest and an
+update while a launcher was running. The fixture migration workflow tests
+v5.0.6 and the previously published v6.1.16. Live login and MCP credential
+preservation remain part of the release gate.
+
+The Windows CI artifact passed clean NSIS install and embedded runtime smoke.
+The standalone updater preserved the four fixture state classes on both
+legacy versions. Windows 11 testing of that exact package still failed:
+the launcher browser smoke accepted Send and timed out, and the native turn
+disconnected before the final message. The native diagnostic showed mounted
+assistant content but no binding to the submitted turn. Commit `17dd9f8`
+adds counts and boolean ownership evidence at that failure boundary. Authenticated
+streaming, compaction, and the remaining account-bound release checks are open.
+
+Fixed in `42fb4ac` (2026-12-12). A source rerun showed one mounted assistant
+and one user that failed full-text identity matching after rendering. Automatic
+inline Browser-only sends now carry a separate per-send marker that conveys
+no tool authority. The existing ownership rule requires it to be visible,
+unique, and absent from the recorded baseline. The isolated native Codex
+turn received streaming commentary and its expected final answer with the
+rebuilt helper. The focused Edge marker fixture and 213 source regressions
+passed. The candidate installer still needs live verification of this change.
+
+## 2026-12-11 Windows candidate dependency refresh
+
+The first trial of Playwright 1.66.0 failed the BiDi import check against
+chromium-bidi 12.1.0. Playwright now imports the Chromium-generated layout.
+Pairing it with chromium-bidi 161.0.8214-0 resolved those imports. One run of
+the focused Windows fixtures, including offline Edge model selection, ended
+with 46 passing tests and one skip. The same run covered Domino 2.3.0 and
+fflate 0.8.4. Electron 45.7.0 reports embedded Node 24.23.0, so the launcher
+type definitions stay on the Node 24 line at 24.19.5.
+
+The earlier PR revision `c6e10de` passed clean Windows CI, including the
+installer smoke. Its local EXE contained cross-spawn 7.1.2; neither its
+standalone runtime nor its launcher archive contained glob. Electron Builder
+26.18.0 still selects the legacy build-only glob node. Its single-advisory
+exception was re-reviewed with the same bound and now expires on 2026-12-20
+(Taipei). This candidate still requires authenticated acceptance.
+
+The local canonical run found one fixture failure after passing both strict
+checks. The intentional client timeout reset its loopback HTTP request and
+the fixture had no reset handler. Fixed in afde799 (2026-12-11). The launcher
+browser-host suite then passed all 21 tests. Product timeout behavior and
+the deadline assertion stay the same.
+
+## 2026-12-06 Windows release dependency review
+
+Fixed in `4ca67a7` (2026-12-06). The public v6.1.16 installer contains
+`cross-spawn@7.0.6`; its release workflow stopped at the root audit before the
+package and publish jobs. Both workspaces now lock 7.1.2. The launcher build
+also locks minimatch 11.0.10 and tar 8.1.3 for additional advisories found in the
+same review. Package metadata and the runtime agree on candidate 6.1.17.
+
+The root audit reports no findings. The launcher audit reports one exact
+build-time glob 7.2.3 exception, expiring on 2026-12-13 (Taipei). The NSIS
+packaging call supplies explicit file streams to ASAR. The lock does not put
+glob in the product runtime or launcher production dependencies. Keep the
+exception limited to the recorded node and advisory.
+
+The canonical gate reached and stopped on the strict upstream check. The
+independent freshness check surfaced new dependency versions for review.
+The published v6.1.16 remains the previous release for 6.1.17 acceptance.
+GitHub no longer serves the fork's v5.0.6 release or tag, while the legacy
+installer and updater pin remains v5.0.6.
+
 ## 2026-11-27 hidden history in long Web prompts (fork 6.1.16)
 
 Fixed in `2dfa41b` (2026-11-27). Repeated Windows failures ended after Send with a mounted assistant response. A preserved page contained three raw token occurrences and one visible token in the final bridge contract. The prior ownership predicate rejected this shape. The new predicate recognized that same page without submitting another turn or reading browser storage. It still rejects a duplicate current token, visible foreign tokens, foreign tokens inside the contract, and an untrusted nonterminal contract.

@@ -25,6 +25,21 @@ it with that flag preserved.
 
 GitHub documents this contract in [Get the latest release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release).
 
+## Migration from a pinned public launcher
+
+The launchers shipped in v5.0.6 and v6.1.16 cannot discover v6.1.17 in their
+built-in updater. For these versions, use the standalone updater in the
+candidate checkout. Exit the launcher under test, stay in the same Windows
+user account, and supply the candidate installer and its reviewed SHA-256.
+
+```powershell
+powershell.exe -NoProfile -File ./scripts/install-launcher.ps1 -InstallerPath $Installer -ExpectedSha256 $ReviewedSha256
+```
+
+This performs the per-user NSIS update and relaunches from the registered install
+location. Validate the four required state classes in item 11 before accepting
+the migration.
+
 ## Required evidence
 
 Record the release version, operating-system version, install path (`clean` or `upgrade`), ChatGPT

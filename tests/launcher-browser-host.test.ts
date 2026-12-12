@@ -435,8 +435,11 @@ test("launcher liveness verification checks only owned process and loopback CDP 
 test("launcher session verification reports its own deadline instead of a generic abort", async () => {
   // The server never answers, so only the client's own deadline can end this request.
   // A late response scheduled against the 5 ms budget raced the timer under load.
-  const server = createServer(async (request) => {
-    for await (const _chunk of request) { /* consume request */ }
+  const server = createServer(request => {
+    request.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ECONNRESET") throw error;
+    });
+    request.resume();
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

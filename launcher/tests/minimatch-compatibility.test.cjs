@@ -7,9 +7,9 @@ const { join } = require('node:path');
 const manifest = require('../package.json');
 
 test('modern packaging consumers resolve the reviewed override and retain matching APIs', () => {
-  const range = manifest.overrides['minimatch@>=7.0.0 <11.0.1'];
+  const range = manifest.overrides['minimatch@>=7.0.0 <11.0.10'];
   assert.equal(typeof range, 'string', 'modern minimatch consumers need a reviewed security override');
-  assert.equal(range, '11.0.5', 'the modern line must resolve to the patched 11.0.5 release');
+  assert.equal(range, '11.0.10', 'the modern line must resolve to the patched 11.0.10 release');
   const semver = require('semver');
   // filelist is a legacy consumer (minimatch 5, not overridden); the legacy test covers it.
   for (const consumer of ['app-builder-lib', '@electron/universal']) {
