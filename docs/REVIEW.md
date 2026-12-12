@@ -14,6 +14,17 @@ Review the exact proposed SHA and record evidence for:
 
 Do not claim browser, MCP, account, live-model, or packaged-release acceptance from source tests.
 
+## 2026-12-13 v6.1.17 MCP credential status
+
+Fixed in `67cbf8a` (2026-12-13). Reopening the MCP wizard could show blank
+credential fields after a successful Full setup. The parent renderer kept
+the credential status from launcher startup. The wizard now reads saved
+credential status for the selected interaction mode when it opens. An
+unconfigured Zero Risk profile still asks for its own credentials.
+The regression reproduced the stale renderer state before the fix. Afterward,
+94 renderer and runtime-host tests passed, as did type checking and the
+renderer build. Packaged Full and Zero Risk account verification is pending.
+
 ## 2026-12-12 v6.1.17 model selection and cancellation
 
 Fixed in `84e5e58` (2026-12-12). The published v6.1.16 browser smoke could
