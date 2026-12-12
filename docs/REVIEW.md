@@ -48,6 +48,15 @@ update while a launcher was running. The fixture migration workflow tests
 v5.0.6 and the previously published v6.1.16. Live login and MCP credential
 preservation remain part of the release gate.
 
+The Windows CI artifact passed clean NSIS install and embedded runtime smoke.
+The standalone updater preserved the four fixture state classes on both
+legacy versions. Windows 11 testing of that exact package still failed:
+the launcher browser smoke accepted Send and timed out, and the native turn
+disconnected before the final message. The native diagnostic showed mounted
+assistant content but no binding to the submitted turn. Commit `17dd9f8`
+adds counts and boolean ownership evidence at that failure boundary. Authenticated
+streaming, compaction, and the remaining account-bound release checks are open.
+
 ## 2026-12-11 Windows candidate dependency refresh
 
 The first trial of Playwright 1.66.0 failed the BiDi import check against
