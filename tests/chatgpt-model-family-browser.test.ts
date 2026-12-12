@@ -231,7 +231,7 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("localized position punctuati
 }, 60_000);
 
 // Reconstructed from live November 23 DEV capture: Latest (6.2 Sol + 6 Pro), explicit 6 (with "6 6 <effort>" header), GPT-5.6 Sol.
-const nov23Picker = (oldLatest = false, familyRow = "GPT-5.6 Sol") => `<form><div id="prompt-textarea" contenteditable="true">Draft</div>
+const nov23Picker = (oldLatest = false, familyRow = "<span>GPT-5.6 Sol</span>") => `<form><div id="prompt-textarea" contenteditable="true">Draft</div>
   <button type="button" data-composer-navigation-target="reasoning" data-selected-reasoning-effort="medium" aria-haspopup="menu" aria-controls="picker" aria-expanded="false">${oldLatest ? "6 Medium" : "6.2 Medium"}</button></form>
   <div id="picker" role="menu" hidden><div data-model-picker-view="simple">
     <div id="simple" data-active="true" aria-hidden="false">
@@ -242,7 +242,7 @@ const nov23Picker = (oldLatest = false, familyRow = "GPT-5.6 Sol") => `<form><di
     <div id="advanced" aria-hidden="true" inert>
       <div role="menuitemradio" aria-checked="true" data-model-selected="true"><div data-menu-row-content><span>Latest</span></div></div>
       <div role="menuitemradio" aria-checked="false"><div data-menu-row-content><span>6</span></div></div>
-      <div role="menuitemradio" aria-checked="false"><div data-menu-row-content><span>${familyRow}</span></div></div>
+      <div role="menuitemradio" aria-checked="false"><div data-menu-row-content>${familyRow}</div></div>
     </div>
   </div></div><script>(() => {
     const oldLatest = ${JSON.stringify(oldLatest)};
@@ -314,14 +314,20 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("a renamed GPT-5.6 picker row
   const browser = await chromium.launch({ executablePath: process.env.CHATGPT_DOM_TEST_BROWSER, headless: true });
   try {
     const page = await browser.newPage();
-    await page.setContent(nov23Picker(false, "GPT-5.6"));
     const worker = Object.create(ChatGptBrowserWorker.prototype) as any;
     const caps = { localToolsEnabled: false, solAvailable: true, extraHighAvailable: true, proAvailable: true };
-    const mode = await worker.selectModelAndEffort(page, CHATGPT_WEB_MODEL_ID, "high", caps, undefined, true, "5.6");
-    expect(mode.selection.label).toBe("5.6 High");
-    await worker.assertSelectedEffort(page, mode);
+    for (const row of [
+      "<span>GPT-5.6</span>",
+      "<div><span>GPT-5.6</span><span>將於 12月23日 停用</span></div>",
+    ]) {
+      await page.goto("about:blank");
+      await page.setContent(nov23Picker(false, row));
+      const mode = await worker.selectModelAndEffort(page, CHATGPT_WEB_MODEL_ID, "high", caps, undefined, true, "5.6");
+      expect(mode.selection.label).toBe("5.6 High");
+      await worker.assertSelectedEffort(page, mode);
+    }
   } finally { await browser.close(); }
-}, 20_000);
+}, 30_000);
 
 test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("November 23 picker fails closed when 6.2 is requested on an older account whose Latest still serves GPT-6", async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHATGPT_DOM_TEST_BROWSER, headless: true });

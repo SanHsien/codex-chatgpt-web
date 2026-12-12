@@ -11,6 +11,10 @@ function familyError(family: ChatGptWebModelFamily, cause?: unknown): ChatGptWeb
   );
 }
 
+// ChatGPT puts a localized retirement notice beside the model title in the same radio row.
+const modelTitle = '> [data-menu-row-content] > div:only-of-type > span:first-child:not([hidden], [aria-hidden="true"])';
+const noticeRow = '[role="menuitemradio"]:not([aria-label], [aria-labelledby])';
+
 async function familyOption(menu: EffortMenu, family: ChatGptWebModelFamily, effort?: ChatGptWebAdapterEffort) {
   // The explicit picker lists Sol and Astra together, beside GPT-6.1. Select
   // the requested name before consulting the legacy shared-family selector.
@@ -42,11 +46,13 @@ async function familyOption(menu: EffortMenu, family: ChatGptWebModelFamily, eff
   if (family === "5.6") {
     const sol = menu.menu.getByRole("menuitemradio", {
       name: /^GPT[-\s]?5\.6\s+Sol(?:\s+Pro)?$/i, exact: true, includeHidden: true,
-    });
+    }).or(menu.menu.locator(
+      noticeRow + `:has(${modelTitle}:is(:text-is("GPT-5.6 Sol"), :text-is("GPT-5.6 Sol Pro")) + span:last-child)`,
+    ));
     if (await sol.count() > 0) return sol;
     return menu.menu.getByRole("menuitemradio", {
       name: /^GPT[-\s]?5\.6$/i, exact: true, includeHidden: true,
-    });
+    }).or(menu.menu.locator(noticeRow + `:has(${modelTitle}:text-is("GPT-5.6") + span:last-child)`));
   }
   return menu.menu.getByRole("menuitemradio", {
     // Simplified/Traditional Chinese and Japanese share 最新; Korean uses 최신.
