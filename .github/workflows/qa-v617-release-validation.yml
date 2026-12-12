@@ -1,0 +1,75 @@
+name: v6.1.17 Windows acceptance candidate
+on:
+  push:
+    branches: [qa/v6.1.17-release-validation]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  candidate:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: launcher
+      - run: bun node_modules/electron/install.js
+        working-directory: launcher
+      - shell: pwsh
+        run: ./scripts/prepare-windows-baseline-bun.ps1 -Version 1.4.5 -GitHubEnv $env:GITHUB_ENV
+      - run: bun run verify
+      - run: bun run app:package
+      - run: bun run app:smoke
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory candidate | Out-Null
+          $installer = 'launcher/artifacts/codex-web-gpt-6.1.17-win-x64.exe'
+          Copy-Item -LiteralPath $installer -Destination candidate
+          (Get-FileHash -LiteralPath $installer).Hash | Set-Content -LiteralPath candidate/installer.sha256
+          Compress-Archive -Path launcher/build/runtime/* -DestinationPath candidate/codex-chatgpt-web-windows-amd64.zip
+          git rev-parse HEAD | Set-Content -LiteralPath candidate/source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-windows-v6.1.17
+          path: candidate/
+          if-no-files-found: error
+  migration:
+    runs-on: windows-latest
+    needs: candidate
+    strategy:
+      fail-fast: false
+      matrix:
+        previous: ['5.0.6', '6.1.16']
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-windows-v6.1.17
+          path: candidate
+      - uses: actions/download-artifact@v4
+        if: matrix.previous == '5.0.6'
+        with:
+          name: release-windows
+          path: old-artifact
+          run-id: 34742252631
+          github-token: ${{ github.token }}
+      - name: Fetch the previously published v6.1.16
+        if: matrix.previous == '6.1.16'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v6.1.16 --repo SanHsien/codex-chatgpt-web --pattern codex-web-gpt-6.1.16-win-x64.exe --dir old-artifact
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the previous public installer' }
+      - name: Run the standalone updater and verify fixture preservation
+        shell: pwsh
+        run: ./tools/verify-v617-migration-fixtures.ps1 -PreviousVersion '${{ matrix.previous }}'
