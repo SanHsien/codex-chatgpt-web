@@ -86,6 +86,29 @@ test("explicit browser-turn cancellation aborts and removes every registered ses
   expect(sessions.activeCount()).toBe(0);
 });
 
+test("launcher cancellation prevents the same trace from starting again", async () => {
+  const sessions = new ChatGptTurnSessions();
+  let rejectBrowser!: (reason: Error) => void;
+  const browser = new Promise<string>((_, reject) => { rejectBrowser = reject; });
+  const runtime = () => ({
+    mode: "read-only" as const,
+    browser,
+    physicalSettlement: browser.then(() => undefined, () => undefined),
+    trace: new ChatGptTraceFeed(),
+    text: new ChatGptTextFeed(),
+    cancel: (reason?: Error) => rejectBrowser(reason ?? new Error("Browser cancelled")),
+  });
+  const active = sessions.getOrCreate("cancelled", runtime, "trace-cancelled");
+  const reason = new Error("Cancelled by the launcher");
+  const cancellation = sessions.beginCancelActive(reason);
+  expect(cancellation.cancelled).toBe(1);
+  expect(sessions.cancelledError("trace-cancelled")).toBe(reason);
+  expect(() => sessions.getOrCreate("cancelled", runtime, "trace-cancelled")).toThrow(reason.message);
+  await cancellation.settlement;
+  expect(await active.browserOutcome).toEqual({ type: "error", error: reason });
+  expect(sessions.activeCount()).toBe(0);
+});
+
 test("targeted tab cancellation settles one trace and keeps a terminal replay tombstone", async () => {
   const sessions = new ChatGptTurnSessions();
   let rejectTarget!: (error: Error) => void;

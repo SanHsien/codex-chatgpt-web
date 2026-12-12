@@ -155,12 +155,23 @@ export class HttpTurnCounter {
     return this.active.size;
   }
 
-  async cancelAll(reason: unknown = new Error("Active HTTP turns cancelled")): Promise<number> {
+  async cancelAll(reason: unknown = new Error("Active HTTP turns cancelled"), graceMs = 0): Promise<number> {
     const turns = [...this.active.values()];
-    for (const turn of turns) {
-      if (!turn.abort.signal.aborted) turn.abort.abort(reason);
+    const done = Promise.all(turns.map(turn => turn.done));
+    if (turns.length > 0 && graceMs > 0) {
+      // Give the adapter time to write the cancellation event before cutting stuck streams.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([done, new Promise<void>(resolve => { timer = setTimeout(resolve, graceMs); })]);
+      } finally {
+        clearTimeout(timer);
+      }
     }
-    await Promise.all(turns.map(turn => turn.done));
+    const remaining = new Set(this.active.values());
+    for (const turn of turns) {
+      if (remaining.has(turn) && !turn.abort.signal.aborted) turn.abort.abort(reason);
+    }
+    await done;
     return turns.length;
   }
 
@@ -1165,15 +1176,19 @@ export function startServer(
       }
       if (req.method === "POST" && url.pathname === "/admin/cancel-turns") {
         if (!controlAuthorized(req)) return new Response("Unauthorized", { status: 401 });
-        const reason = new Error("Active turn cancelled by launcher");
+        const reason = new ChatGptWebAdapterError("Active turn cancelled by launcher", {
+          status: 499, errorType: "client_closed_request", code: "client_cancelled", retryable: false,
+        });
         // Abort shared compaction owners before clearing their retained source sessions. The
         // owner signal is the only cancellation boundary for a fresh fallback not in the session
         // registry.
         const compactionCancellation = cancelAllStructuredCompactions(reason);
-        const cancelledBrowserTurns = chatGptTurnSessions.clear() + (turnBroker?.revokeExternalOwners() ?? 0);
+        const browserCancellation = chatGptTurnSessions.beginCancelActive(reason);
+        const cancelledBrowserTurns = browserCancellation.cancelled + (turnBroker?.revokeExternalOwners() ?? 0);
         const [cancelledHttpTurns, cancelledCompactionRuns] = await Promise.all([
-          httpTurns.cancelAll(reason),
+          httpTurns.cancelAll(reason, 2_000),
           compactionCancellation,
+          browserCancellation.settlement,
         ]);
         return Response.json({
           status: "ok",

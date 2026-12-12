@@ -754,6 +754,20 @@ export class ChatGptTurnSessions {
     return cancelled;
   }
 
+  beginCancelActive(reason: Error): { cancelled: number; settlement: Promise<void> } {
+    const active = [...this.entries].filter(([, session]) => session.isActive() && !session.supersededError);
+    for (const [key, session] of active) {
+      // Keep the cancelled session terminal so a reconnect for the same trace cannot send again.
+      session.supersededError = reason;
+      this.forgetConversationHead(session);
+      this.beginRetirement(key, session, reason);
+    }
+    return {
+      cancelled: active.length,
+      settlement: Promise.all(active.map(([, session]) => session.physicalSettlement)).then(() => undefined),
+    };
+  }
+
   async cancelTrace(traceId: string, reason = chatGptBrowserTabClosedError()): Promise<number> {
     const cancellation = this.beginCancelTrace(traceId, reason);
     await cancellation.settlement;
