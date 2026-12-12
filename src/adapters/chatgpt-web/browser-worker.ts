@@ -1576,6 +1576,9 @@ class ChatGptTurnBindingError extends Error {
     ownerFound: boolean;
     tokenMode: boolean;
     laterUserCount: number;
+    mountedAssistantCount: number;
+    pairedAssistantFound: boolean;
+    foreignCandidateCount: number;
   }) { super(message); }
 }
 
@@ -3291,7 +3294,7 @@ export class ChatGptBrowserWorker {
     // running generation acknowledges Send. A lone remounted answer is never evidence.
     const { observation, owner } = await this.proveTurnOwner(page, baseline, signal, false);
     if (resolveTurnBinding(observation, baseline, owner).kind === "ABORT") {
-      throw this.competingTurnError(observation, baseline, owner, "ChatGPT opened another user turn after the submitted user");
+      throw this.turnBindingError(observation, baseline, owner, "ChatGPT opened another user turn after the submitted user");
     }
     if (owner) baseline.acceptedUserIdentity = owner;
     const evidence = submissionEvidence(observation, baseline, owner, state.visibleStopButtonCount > 0);
@@ -3486,7 +3489,7 @@ export class ChatGptBrowserWorker {
       let identity: string | undefined;
       if (proof) {
         const decision = resolveTurnBinding(proof.observation, observationBaseline, proof.owner);
-        if (decision.kind === "ABORT") throw this.competingTurnError(proof.observation, observationBaseline, proof.owner, "ChatGPT opened another user turn after the submitted user");
+        if (decision.kind === "ABORT") throw this.turnBindingError(proof.observation, observationBaseline, proof.owner, "ChatGPT opened another user turn after the submitted user");
         if (decision.kind === "BIND") identity = decision.identity;
       } else if (!groupLayout) {
         // Legacy layout: unchanged behavior.
@@ -3520,7 +3523,9 @@ export class ChatGptBrowserWorker {
       // observation can prove it is still missing; the explicit turn deadline remains above.
       if (Date.now() >= responseDeadline
         && !chatGptExternalProgressSuppressesDomHealth(progress, Date.now())) {
-        throw new Error("ChatGPT accepted the message but did not expose its assistant turn in the DOM");
+        const message = "ChatGPT accepted the message but did not expose its assistant turn in the DOM";
+        if (proof) throw this.turnBindingError(proof.observation, observationBaseline, proof.owner, message);
+        throw new Error(message);
       }
       await this.waitForTurnDomOrExternalProgress(
         observationPage,
@@ -3628,17 +3633,22 @@ export class ChatGptBrowserWorker {
   }
 
   /** Diagnostics carry counts and booleans only: never text, tokens or identities. */
-  private competingTurnError(
+  private turnBindingError(
     observation: TurnObservation,
     baseline: ChatGptSubmissionBaseline,
     owner: string | undefined,
     message: string,
   ): ChatGptTurnBindingError {
+    const candidates = observation.users.filter(user => !baseline.initialTurnIdentities.includes(user.identity));
+    const ownerPosition = observation.users.findIndex(user => user.identity === owner);
     return new ChatGptTurnBindingError(message, {
-      candidateCount: observation.users.filter(user => !baseline.initialTurnIdentities.includes(user.identity)).length,
+      candidateCount: candidates.length,
       ownerFound: owner !== undefined,
       tokenMode: baseline.turnToken !== undefined,
-      laterUserCount: observation.users.length - observation.users.findIndex(user => user.identity === owner) - 1,
+      laterUserCount: ownerPosition >= 0 ? observation.users.length - ownerPosition - 1 : 0,
+      mountedAssistantCount: observation.responses.length,
+      pairedAssistantFound: owner !== undefined && observation.responses.includes(owner.replace("group:user:", "group:assistant:")),
+      foreignCandidateCount: candidates.filter(user => user.foreign).length,
     });
   }
 
@@ -3667,7 +3677,7 @@ export class ChatGptBrowserWorker {
     const decision = resolveTurnBinding(observation, baseline, owner);
     if (decision.kind === "WAIT") return binding;
     if (decision.kind === "ABORT") {
-      throw this.competingTurnError(observation, baseline, owner,
+      throw this.turnBindingError(observation, baseline, owner,
         "ChatGPT opened another user turn while the bound assistant response was detached");
     }
     if (decision.identity === binding.identity) return binding;
