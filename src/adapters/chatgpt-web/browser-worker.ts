@@ -1569,6 +1569,7 @@ interface ChatGptSubmissionDomCache {
 
 // Inline links carry their own search targets; only the outer one is the whole message.
 const CHATGPT_USER_CONTENT_SELECTOR = "[data-user-message-bubble] [data-search-result-target]:not([data-search-result-target] [data-search-result-target])";
+const CHATGPT_SEND_MARKER_LABEL = "Transport marker (do not include it in the answer): ";
 
 class ChatGptTurnBindingError extends Error {
   constructor(message: string, readonly bindingEvidence: {
@@ -3375,8 +3376,11 @@ export class ChatGptBrowserWorker {
     acknowledgedStages: readonly ChatGptAcknowledgedMultipartStage[] = [],
     turnToken?: string,
   ): Promise<ChatGptSubmissionBaseline> {
-    if (turnToken !== undefined && (!/^turn_[A-Za-z0-9_-]{32}$/.test(turnToken) || !submittedText?.includes(turnToken))) {
-      throw new Error("ChatGPT submission identity does not match its prepared prompt");
+    if (turnToken !== undefined) {
+      const hasIdentity = turnToken.startsWith("cgw_send_")
+        ? /^cgw_send_[a-f0-9]{32}$/.test(turnToken) && submittedText?.endsWith(`\n\n${CHATGPT_SEND_MARKER_LABEL}${turnToken}`)
+        : /^turn_[A-Za-z0-9_-]{32}$/.test(turnToken) && submittedText?.includes(turnToken);
+      if (!hasIdentity) throw new Error("ChatGPT submission identity does not match its prepared prompt");
     }
     const userTurns = page.locator(CHATGPT_USER_TURN_SELECTOR);
     const responseTurns = page.locator(CHATGPT_ASSISTANT_TURN_SELECTOR);
@@ -5539,7 +5543,16 @@ export class ChatGptBrowserWorker {
     const requestedMode = resolveChatGptWebModelMode(turn.modelId, turn.reasoning, browserCapabilities);
     const prepare = reuseConversation ? turn.prepareResume : turn.prepare;
     if (!prepare) throw new Error("The retained ChatGPT conversation has no continuation prompt");
-    const prepared = await prepare();
+    const draft = await prepare();
+    // Browser-only messages have no MCP turn token. The rendered user bubble can
+    // reformat the prompt, so bind this automatic Send with a separate, non-authorizing marker.
+    const sendMarker = this.config.browserHost === "launcher" && !requestedMode.localTools
+      && !draft.turnToken && !draft.multipart ? `cgw_send_${randomUUID().replaceAll("-", "")}` : undefined;
+    const prepared = sendMarker ? {
+      ...draft,
+      text: `${draft.text}\n\n${CHATGPT_SEND_MARKER_LABEL}${sendMarker}`,
+      turnToken: sendMarker,
+    } : draft;
     const diagnostics = new ChatGptBrowserDiagnostics(
       turn.traceId,
       this.config.browserDiagnosticsPath ?? join(getConfigDir(), "diagnostics", "browser-turns"),
