@@ -32,6 +32,22 @@ The focused Edge picker, lifecycle and launcher browser-host suites passed
 suite. TypeScript checking passed. Account-bound streaming, cancellation and
 quit still require the packaged Windows acceptance run.
 
+Fixed in `2bcfd99` (2026-12-12). The first packaged v6.1.17 candidate still
+failed model selection when the live Traditional Chinese picker combined
+the GPT-5.6 title with a retirement notice in a single accessible name.
+The corrected selector matches the visible model title in that row. On
+Windows 11, the rebuilt browser helper used the same isolated signed-in
+launcher and returned the expected browser smoke marker at High effort.
+The next packaged candidate still needs its own smoke run.
+
+The legacy launcher cannot update beyond its compiled version pin. The
+standalone PowerShell updater now accepts a local x64 installer and its
+reviewed SHA-256, then uses the existing per-user NSIS install and relaunch
+path. Windows PowerShell 5.1 rejected both an incorrect digest and an
+update while a launcher was running. The fixture migration workflow tests
+v5.0.6 and the previously published v6.1.16. Live login and MCP credential
+preservation remain part of the release gate.
+
 ## 2026-12-11 Windows candidate dependency refresh
 
 The first trial of Playwright 1.66.0 failed the BiDi import check against
