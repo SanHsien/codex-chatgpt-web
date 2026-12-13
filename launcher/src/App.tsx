@@ -1056,9 +1056,11 @@ function BrowserSurface({
             {passkeyLabel}
           </button>
         ) : null}
-        <button className="toolbar-text-button" disabled={passkeyActive} onClick={() => void toggle()} type="button">
-          {visible ? copy.hideBrowser : copy.openChatgpt}
-        </button>
+        {visible ? (
+          <button className="toolbar-text-button" disabled={passkeyActive} onClick={() => void toggle()} type="button">
+            {copy.hideBrowser}
+          </button>
+        ) : null}
         {browser?.loading ? <i className="browser-loading-line" /> : null}
       </div>
       {passkeyActive && visible ? (

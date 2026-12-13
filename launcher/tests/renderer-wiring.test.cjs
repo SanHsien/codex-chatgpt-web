@@ -339,6 +339,16 @@ test("passkey buttons show launch progress, wait for Chrome, and preserve import
     ? [tree, ...visit(tree.children ?? [])] : [];
   const render = () => { cursor = 0; return visit(sandbox.render(props)); };
   const action = () => render().find(node => node.type === "SecondaryButton");
+  const browserActions = label => render().filter(node =>
+    (node.type === "button" || node.type === "PrimaryButton") && node.children.includes(label)).length;
+  props.browser.authenticated = true;
+  assert.equal(browserActions(copy.openChatgpt), 1);
+  props.browser.visible = true;
+  assert.equal(browserActions(copy.openChatgpt), 0);
+  assert.equal(browserActions(copy.hideBrowser), 1);
+  props.browser.visible = false;
+  props.browser.authenticated = false;
+  assert.equal(browserActions(copy.signIn), 1);
   props.operation = { status: "running", name: "doctor", message: "Checking runtime" };
   assert.equal(action().props.disabled, true);
   props.operation = null;
