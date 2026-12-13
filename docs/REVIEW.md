@@ -14,6 +14,16 @@ Review the exact proposed SHA and record evidence for:
 
 Do not claim browser, MCP, account, live-model, or packaged-release acceptance from source tests.
 
+## 2026-12-13 cold launcher startup
+
+Fixed in `862b3c4` (2026-12-13). The v6.1.17 candidate's first launch on a clean
+Windows 11 guest hit the 10-second local idle-document deadline. The launcher's
+Retry opened onboarding. Initial launcher startup now allows 30 seconds for the
+first embedded view to commit. Turn tabs and renderer recovery retain their
+existing deadline. A regression simulating a 15-second commit failed before the
+fix. The browser-host and runtime-host suites passed all 200 tests afterward.
+Packaged Windows retest is pending.
+
 ## 2026-12-13 v6.1.17 MCP credential status
 
 Fixed in `428fcb8` (2026-12-13). The hidden browser exposed a duplicate
