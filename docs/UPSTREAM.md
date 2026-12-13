@@ -1,5 +1,14 @@
 # Upstream tracking
 
+## 2026-12-13: PR #1044
+
+[PR #1044](https://github.com/miuuyy/codex-chatgpt-web/pull/1044) is open at
+`5e111ebfd6b8e96d993d9cec231bcdc407262bbb`. The patch preserves UTF-8 characters
+split between runtime output chunks in the launcher host and supervisor. Defer
+the patch until split Windows output reproduces in fork diagnostics. The first
+launch failure reproduced here was an idle-document timeout. Main, non-PR
+issues, and branch tips match the December 11 review.
+
 ## 2026-12-11: 065a478..e32d398 (v6.2.2)
 
 Reviewed 13 commits, PRs #1022, #1024, #1028, #1034 and #1036, and the
