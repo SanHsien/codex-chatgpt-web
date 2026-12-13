@@ -34,7 +34,9 @@ function isChatGptUrl(rawUrl) {
   return rawUrl === CHATGPT_ORIGIN || rawUrl.startsWith(CHATGPT_ORIGIN + "/");
 }
 const IDLE_BROWSER_URL = "data:text/html;charset=utf-8,%3C!doctype%20html%3E%3Chtml%3E%3Chead%3E%3Cmeta%20charset%3D%22utf-8%22%3E%3Ctitle%3ECodex%20Web%20GPT%3C%2Ftitle%3E%3C%2Fhead%3E%3Cbody%3E%3C%2Fbody%3E%3C%2Fhtml%3E#codex-web-gpt-browser-host";
-const PRIMARY_VIEW_BOOTSTRAP_TIMEOUT_MS = 10_000;
+const BROWSER_IDLE_BOOTSTRAP_TIMEOUT_MS = 10_000;
+// The first embedded view can start alongside Windows sign-in and post-install work.
+const LAUNCHER_STARTUP_BROWSER_IDLE_TIMEOUT_MS = 30_000;
 const MAX_BROWSER_VIEW_DIMENSION = 16_384;
 const MAX_BROWSER_TABS = 5;
 const MAX_CANCELLED_TURN_TRACES = 256;
@@ -262,7 +264,7 @@ class BrowserTurnCancelledError extends Error {
 
 // Turn tabs run while the launcher window sits in the tray. Chromium starts the renderer of a
 // hidden WebContents at background process priority, and on a loaded Windows host that renderer
-// did not commit even the local data: idle document within PRIMARY_VIEW_BOOTSTRAP_TIMEOUT_MS
+// did not commit even the local data: idle document within BROWSER_IDLE_BOOTSTRAP_TIMEOUT_MS
 // (10 s; the 2026-11-22 failures were the 10 s bootstrap deadline firing on every attempt). In the
 // standalone Electron probe a hidden window was still not committed after 15 s, and with this switch
 // it committed in 0.3-2.3 s.
@@ -274,7 +276,7 @@ function configureBrowserProcessSwitches(commandLine) {
 function loadCommittedBrowserSurface(
   contents,
   url,
-  timeoutMs = PRIMARY_VIEW_BOOTSTRAP_TIMEOUT_MS,
+  timeoutMs = BROWSER_IDLE_BOOTSTRAP_TIMEOUT_MS,
 ) {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new Error("Browser idle document timeout must be positive");
@@ -481,7 +483,7 @@ class BrowserHost {
     this.view.setBounds(this.hiddenTurnBounds());
     this.view.setVisible(true);
     try {
-      await loadCommittedBrowserSurface(this.view.webContents, IDLE_BROWSER_URL);
+      await loadCommittedBrowserSurface(this.view.webContents, IDLE_BROWSER_URL, LAUNCHER_STARTUP_BROWSER_IDLE_TIMEOUT_MS);
       if (browserInteractionModeFor(this) === "automatic") await this.markOwnedSurface();
     } finally {
       this.syncViewVisibility();

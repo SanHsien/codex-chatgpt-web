@@ -411,16 +411,17 @@ test("manual ChatGPT navigation still fails closed on a real load failure", asyn
   assert.equal(observed.logs.some(([, event]) => event === "browser.manual_tab_navigation_failed"), true);
 });
 
-test("primary browser initialization keeps its view offscreen but visible until ownership is committed", async () => {
+test("primary startup allows a cold renderer to commit before publishing ownership", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const calls = [];
   let currentUrl = "about:blank";
   const contents = new EventEmitter();
   contents.isDestroyed = () => false;
   contents.getURL = () => currentUrl;
   contents.stop = () => calls.push("stop");
-  contents.loadURL = async (url) => {
+  contents.loadURL = (url) => {
     calls.push(["load", url]);
-    currentUrl = url;
+    return new Promise(() => {});
   };
   const hiddenBounds = { x: 1121, y: 721, width: 1120, height: 720 };
   const fixture = Object.assign(Object.create(BrowserHost.prototype), {
@@ -436,7 +437,11 @@ test("primary browser initialization keeps its view offscreen but visible until 
     logger: { info: (event, detail) => calls.push([event, detail]) },
   });
 
-  await BrowserHost.prototype.initializePrimaryView.call(fixture);
+  const ready = fixture.initializePrimaryView();
+  t.mock.timers.tick(15_000);
+  currentUrl = IDLE_BROWSER_URL;
+  contents.emit("did-finish-load");
+  await ready;
 
   assert.deepEqual(calls, [
     ["bounds", hiddenBounds],
