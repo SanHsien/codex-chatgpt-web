@@ -16,6 +16,12 @@ Do not claim browser, MCP, account, live-model, or packaged-release acceptance f
 
 ## 2026-12-13 v6.1.17 MCP credential status
 
+Fixed in `428fcb8` (2026-12-13). The hidden browser exposed a duplicate
+Open ChatGPT action, making background Windows control ambiguous. The
+empty state keeps its Open or Sign in action. The toolbar keeps Hide
+while ChatGPT is visible. The regression failed before the fix and all
+94 focused launcher tests and the renderer build passed afterward.
+
 Fixed in `315de01` (2026-12-13). The launcher settings switches had no
 accessible names. Windows background automation could read the labels but
 could not distinguish the Temporary Chat switch from other switches.
