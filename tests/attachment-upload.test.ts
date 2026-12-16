@@ -1,0 +1,279 @@
+import {test,expect} from "bun:test";
+import {chromium,type Browser} from "playwright-core";
+import {observeChatGptAttachmentUploads} from "../src/adapters/chatgpt-web/attachment-upload";
+import {ChatGptBrowserWorker} from "../src/adapters/chatgpt-web/browser-worker";
+import {ChatGptWebAdapterError} from "../src/adapters/chatgpt-web/adapter-error";
+import { chatGptAttachmentNameMatcher, chatGptAttachmentNamePattern, chatGptAttachmentPreview } from "../src/chatgpt-session";
+
+test("chatGptAttachmentNamePattern matches exact and ChatGPT-deduplicated names without colliding (#1000)", () => {
+  const pattern = chatGptAttachmentNamePattern("codex-input-image-1.png");
+  expect(pattern.test("codex-input-image-1.png")).toBe(true);
+  expect(pattern.test("codex-input-image-1(20261124-215438).png")).toBe(true);
+  expect(pattern.test("codex-input-image-1 (1).png")).toBe(true);
+  expect(pattern.test("codex-input-image-10.png")).toBe(false);
+  expect(pattern.test("codex-input-image-1(copy).png")).toBe(false);
+  expect(pattern.test("Remove codex-input-image-1(20261124-215438).png")).toBe(false);
+  expect(pattern.test("codex-input-image-1.jpg")).toBe(false);
+});
+
+test("chatGptAttachmentNamePattern escapes special characters and handles extension edge cases", () => {
+  const special = chatGptAttachmentNamePattern("a[1].(x)+.png");
+  expect(special.test("a[1].(x)+.png")).toBe(true);
+  expect(special.test("a[1].(x)+(20261124-215438).png")).toBe(true);
+  expect(special.test("a1.xx.png")).toBe(false);
+  const dotfile = chatGptAttachmentNamePattern(".env");
+  expect(dotfile.test(".env")).toBe(true);
+  expect(dotfile.test("xenv")).toBe(false);
+  const bare = chatGptAttachmentNamePattern("README");
+  expect(bare.test("README")).toBe(true);
+  expect(bare.test("README (2)")).toBe(true);
+  expect(bare.test("README2")).toBe(false);
+  const multi = chatGptAttachmentNamePattern("a.tar.gz");
+  expect(multi.test("a.tar.gz")).toBe(true);
+  expect(multi.test("a.tar(1).gz")).toBe(true);
+  expect(multi.test("a(1).tar.gz")).toBe(false);
+  const unicode = chatGptAttachmentNamePattern("報告-é.md");
+  expect(unicode.test("報告-é.md")).toBe(true);
+  expect(unicode.test("報告-é(20261124-1).md")).toBe(true);
+  expect(unicode.test("報告-e.md")).toBe(false);
+});
+
+test("chatGptAttachmentNameMatcher falls back to the exact name when another expected file is a renamed variant", () => {
+  expect(chatGptAttachmentNameMatcher("a.md", ["a.md", "a(1).md"]).test("a(1).md")).toBe(false);
+  expect(chatGptAttachmentNameMatcher("a.md", ["a.md", "a(1).md"]).test("a.md")).toBe(true);
+  expect(chatGptAttachmentNameMatcher("a(1).md", ["a.md", "a(1).md"]).test("a(1).md")).toBe(true);
+  expect(chatGptAttachmentNameMatcher("a.md", ["a.md", "b.md"]).test("a(2).md")).toBe(true);
+});
+
+const executable=process.env.CHATGPT_DOM_TEST_BROWSER;
+const html=`<form><div id="prompt-textarea" contenteditable="true">original message</div><input data-testid="upload-photos-input" type="file" multiple><button data-testid="send-button" type="button" onclick="window.sends++">Send</button></form>
+<script>window.sends=0;document.querySelector('input').onchange=()=>{const card=document.createElement('div');card.role='group';card.setAttribute('aria-label','codex-input-image-1.png');card.textContent='photo';document.querySelector('form').append(card);window.job=fetch('/backend-api/files/process_upload_stream',{method:'POST',body:JSON.stringify({file_name:'codex-input-image-1.png',file_id:'owned-file'})}).then(r=>r.text()).catch(()=>{});};</script>`;
+
+async function fixture(run:(browser:Browser,base:string)=>Promise<void>,handler:(request:Request)=>Response|Promise<Response>,document=html){
+ const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch:r=>new URL(r.url).pathname==='/'?new Response(document,{headers:{'content-type':'text/html'}}):new URL(r.url).pathname==='/favicon.ico'?new Response(''):handler(r)});
+ const browser=await chromium.launch({executablePath:executable,headless:true});
+ try{await run(browser,`http://127.0.0.1:${server.port}`);}finally{await browser.close();server.stop(true);}
+}
+const prompt={text:'original message',images:[{ref:'codex-input-image-1',imageUrl:'data:image/png;base64,'+Buffer.from('test').toString('base64')}]};
+
+test.skipIf(!executable)("the composer can verify a named image thumbnail without a preview button (#996)", async () => {
+  const fileName = "codex-input-image-1.png";
+  const thumbnail = `<div class="composer-attachment-surface"><span class="composer-attachment-surface"><img alt="${fileName}" width="20" height="20"></span></div>`;
+  const document = `<form><div id="prompt-textarea" contenteditable="true">Prompt</div>
+    <input type="file" multiple><button type="submit">Send</button>
+    <div data-composer-attachments><img alt="${fileName}">${thumbnail.replace(fileName, "other.png")}
+      <div class="composer-attachment-surface"><span class="composer-attachment-surface"><span role="progressbar"></span></span></div></div>
+    <div data-composer-attachments inert>${thumbnail}</div>
+    <div hidden class="composer-attachment-surface" role="button" aria-label="${fileName}"></div></form>
+    <div data-composer-attachments>${thumbnail}</div>`;
+  await fixture(async (browser, base) => {
+    const page = await browser.newPage();
+    await page.goto(base);
+    const preview = chatGptAttachmentPreview(page.locator("form"), { name: fileName, mimeType: "image/png" });
+    expect(await preview.count()).toBe(0);
+    await page.locator("input").evaluate(input => {
+      input.addEventListener("change", () => void fetch("/backend-api/files/process_upload_stream", {
+        method: "POST", body: JSON.stringify({ file_name: "codex-input-image-1.png" }),
+      }));
+    });
+    await page.locator("form [data-composer-attachments]:not([inert])").evaluate((row, markup) => {
+      row.insertAdjacentHTML("beforeend", markup);
+    }, thumbnail);
+    expect(await preview.count()).toBe(1);
+    expect(await chatGptAttachmentPreview(page.locator("form"), { name: fileName, mimeType: "text/plain" }).count()).toBe(0);
+    const worker = Object.create(ChatGptBrowserWorker.prototype);
+    await worker.attachFiles(page, prompt, AbortSignal.timeout(5_000));
+  }, () => new Response('{"event":"file.processing.completed"}\n', {
+    headers: { "content-type": "application/x-ndjson" },
+  }), document);
+}, 15_000);
+
+test.skipIf(!executable)("the composer verifies an image preview renamed with a ChatGPT timestamp suffix (#1000)", async () => {
+  const renamed = "codex-input-image-1(20261124-215438).png";
+  const tile = `<div class="composer-attachment-surface" role="button" aria-label="${renamed}" tabindex="0" type="button" aria-haspopup="dialog" aria-expanded="false" data-state="closed"><span class="composer-attachment-surface"><img alt="${renamed}" width="20" height="20"></span><button type="button" aria-label="Remove ${renamed}">x</button></div>`;
+  const otherTile = tile.replaceAll(renamed, "codex-input-image-10.png");
+  const document = `<form><div id="prompt-textarea" contenteditable="true">Prompt</div>
+    <input type="file" multiple><button type="submit">Send</button>
+    <div data-composer-attachments data-visible-attachments>${otherTile}</div>
+    <div data-composer-attachments inert>${tile}</div></form>`;
+  await fixture(async (browser, base) => {
+    const page = await browser.newPage();
+    await page.goto(base);
+    const preview = chatGptAttachmentPreview(page.locator("form"), { name: "codex-input-image-1.png", mimeType: "image/png" });
+    expect(await preview.count()).toBe(0);
+    await page.locator("input").evaluate((input, fileName) => {
+      input.addEventListener("change", () => void fetch("/backend-api/files/process_upload_stream", {
+        method: "POST", body: JSON.stringify({ file_name: fileName }),
+      }));
+    }, renamed);
+    await page.locator("form [data-composer-attachments]:not([inert])").evaluate((row, markup) => {
+      row.insertAdjacentHTML("beforeend", markup);
+    }, tile);
+    expect(await preview.count()).toBe(1);
+    const worker = Object.create(ChatGptBrowserWorker.prototype);
+    await worker.attachFiles(page, prompt, AbortSignal.timeout(5_000));
+  }, () => new Response('{"event":"file.processing.completed"}\n', {
+    headers: { "content-type": "application/x-ndjson" },
+  }), document);
+}, 15_000);
+
+test.skipIf(!executable)("an upload of a(1).md is attributed to its own expected name, not to a.md", async () => {
+  await fixture(async (browser, base) => {
+    const page = await browser.newPage();
+    await page.goto(base);
+    const observer = await observeChatGptAttachmentUploads(page, ["a.md", "a(1).md"]);
+    try {
+      await page.evaluate(async () => {
+        for (const file_name of ["a.md", "a(1).md"]) await fetch("/backend-api/files/process_upload_stream", { method: "POST", body: JSON.stringify({ file_name }) });
+      });
+      await observer.wait(AbortSignal.timeout(3000));
+    } finally { await observer.dispose(); }
+  }, () => new Response('{"event":"file.processing.completed"}\n', { headers: { "content-type": "application/x-ndjson" } }));
+}, 15_000);
+
+test.skipIf(!executable)("preview of a.md is not satisfied by the a(1).md tile when both are expected, and plain group tiles still match", async () => {
+  const tile = (name: string) => `<div role="group" aria-label="${name}">${name}</div>`;
+  const document = `<form><div id="prompt-textarea" contenteditable="true">x</div><input type="file" multiple><button type="submit">Send</button>
+    <div data-composer-attachments>${tile("a(1).md")}</div></form>`;
+  await fixture(async (browser, base) => {
+    const page = await browser.newPage();
+    await page.goto(base);
+    const form = page.locator("form");
+    const both = ["a.md", "a(1).md"];
+    expect(await chatGptAttachmentPreview(form, { name: "a.md", mimeType: "text/markdown" }, both).count()).toBe(0);
+    expect(await chatGptAttachmentPreview(form, { name: "a(1).md", mimeType: "text/markdown" }, both).count()).toBe(1);
+    // Alone, a.md tolerates ChatGPT's rename.
+    expect(await chatGptAttachmentPreview(form, { name: "a.md", mimeType: "text/markdown" }, ["a.md"]).count()).toBe(1);
+    // A normal group tile inside an inert subtree never counts as ready.
+    await page.locator("form").evaluate((f, markup) => f.insertAdjacentHTML("beforeend", `<div inert>${markup}</div>`), tile("c.md"));
+    expect(await chatGptAttachmentPreview(form, { name: "c.md", mimeType: "text/markdown" }, ["c.md"]).count()).toBe(0);
+    await page.locator("[data-composer-attachments]").evaluate((row, markup) => row.insertAdjacentHTML("beforeend", markup), tile("a.md"));
+    expect(await chatGptAttachmentPreview(form, { name: "a.md", mimeType: "text/markdown" }, both).count()).toBe(1);
+  }, () => new Response("{}"), document);
+}, 15_000);
+
+test.skipIf(!executable)('saved-chat uploads use the active composer while the hidden home composer remains mounted',async()=>{
+ let uploads=0;
+ await fixture(async(browser,base)=>{
+  const page=await browser.newPage();await page.goto(base);
+  await page.evaluate(()=>{
+   const hidden=document.createElement('form');hidden.hidden=true;hidden.dataset.chatgptComposer='';hidden.dataset.composerPlacement='home';
+   hidden.innerHTML='<div contenteditable="true" id="prompt-textarea">hidden draft</div><input data-testid="upload-photos-input" type="file" multiple>';
+   document.body.append(hidden);
+  });
+  const worker=Object.create(ChatGptBrowserWorker.prototype) as any;
+  await worker.attachFiles(page,prompt,AbortSignal.timeout(3000));
+  expect(uploads).toBe(1);
+  expect(await page.locator('form[hidden] input').evaluate((input:any)=>input.files.length)).toBe(0);
+  expect(await page.locator('form:not([hidden]) input').evaluate((input:any)=>input.files.length)).toBe(1);
+  expect(await page.evaluate(()=> (window as any).sends)).toBe(0);
+ },()=>{uploads++;return new Response(JSON.stringify({event:'file.processing.completed'})+'\n',{headers:{'content-type':'application/x-ndjson'}});});
+},10000);
+
+for (const phase of ['creation','processing']) test.skipIf(!executable)(`an owned ${phase} upload limit stops attachment preparation without sending or retrying`,async()=>{
+ let requests=0;
+ await fixture(async(browser,base)=>{
+  const page=await browser.newPage();await page.goto(base);
+  const worker=Object.create(ChatGptBrowserWorker.prototype) as any;
+  const error=await worker.attachFiles(page,prompt,AbortSignal.timeout(3000)).then(()=>undefined,(e:unknown)=>e);
+  expect(error).toBeInstanceOf(ChatGptWebAdapterError);
+  expect(error.code).toBe('upload_quota_exceeded');expect(error.status).toBe(429);expect(error.retryable).toBe(false);
+  expect(requests).toBe(1);expect(await page.evaluate(()=> (window as any).sends)).toBe(0);
+  expect(await page.locator('#prompt-textarea').textContent()).toBe('original message');
+ },()=>{requests++;return new Response('{}',{status:429,headers:{'content-type':'application/json'}});},
+ phase==='creation'?html.replace('/backend-api/files/process_upload_stream','/backend-api/files'):html);
+},10000);
+
+test.skipIf(!executable)('file creation alone cannot complete an upload and unrelated creation failures are ignored',async()=>{
+ await fixture(async(browser,base)=>{
+  const page=await browser.newPage();await page.goto(base);
+  const observer=await observeChatGptAttachmentUploads(page,['wanted.png']);
+  try{
+   let ready=false;void observer.wait().then(()=>{ready=true;},()=>{});
+   await page.evaluate(async()=>{
+    for(const file_name of ['other.png','wanted.png'])await fetch('/backend-api/files',{method:'POST',body:JSON.stringify({file_name})});
+   });
+   await Bun.sleep(50);observer.throwIfFailed();expect(ready).toBe(false);
+   await page.evaluate(async()=>{await fetch('/backend-api/files/process_upload_stream',{method:'POST',body:JSON.stringify({file_name:'wanted.png'})});});
+   await observer.wait(AbortSignal.timeout(3000));expect(ready).toBe(true);
+  }finally{await observer.dispose();}
+ },async r=>{
+  const b=await r.json() as any;
+  if(new URL(r.url).pathname==='/backend-api/files')return new Response('{}',{status:b.file_name==='other.png'?429:200});
+  return new Response(JSON.stringify({event:'file.processing.completed'})+'\n',{headers:{'content-type':'application/x-ndjson'}});
+ });
+},10000);
+
+test.skipIf(!executable)('an enabled send button cannot bypass delayed processing or an HTTP 503',async()=>{
+ await fixture(async(browser,base)=>{
+  const page=await browser.newPage();await page.goto(base);
+  const worker=Object.create(ChatGptBrowserWorker.prototype) as any;
+  let error:any;try{await worker.attachFiles(page,prompt,AbortSignal.timeout(5000));}catch(e){error=e;}
+  expect(error).toBeInstanceOf(ChatGptWebAdapterError);expect(error.code).toBe('chatgpt_attachment_upload_failed');expect(error.message).toContain('HTTP 503');
+  expect(error.retryable).toBe(false);expect(await page.evaluate(()=> (window as any).sends)).toBe(0);
+  expect(await page.locator('#prompt-textarea').textContent()).toBe('original message');expect(await page.getByRole('group').count()).toBe(1);
+ },async()=>{await Bun.sleep(250);return new Response('unavailable',{status:503});});
+},10000);
+
+test.skipIf(!executable)('processing completion is required and accepted before the upload stream closes',async()=>{
+ let completed=false;
+ await fixture(async(browser,base)=>{
+  const page=await browser.newPage();await page.goto(base);const worker=Object.create(ChatGptBrowserWorker.prototype) as any;
+  let returned=false;const attachment=worker.attachFiles(page,prompt,AbortSignal.timeout(5000)).then(()=>{returned=true;});
+  await Bun.sleep(150);expect(returned).toBe(false);await attachment;expect(completed).toBe(true);
+  expect(await page.evaluate(()=> (window as any).sends)).toBe(0);
+  await page.getByTestId('send-button').click();expect(await page.evaluate(()=> (window as any).sends)).toBe(1);
+ },()=>new Response(new ReadableStream({async start(controller){
+  controller.enqueue(new TextEncoder().encode('{"event":"file.processing.file_ready","file_id":"owned-file"}\n'));
+  await Bun.sleep(350);completed=true;controller.enqueue(new TextEncoder().encode('{"event":"file.processing.completed","file_id":"owned-file"}\n'));
+  // Deliberately keep the response open: success must not wait for loadingfinished.
+ }}),{headers:{'content-type':'application/x-ndjson'}}));
+},10000);
+
+test.skipIf(!executable)('HTTP 200 processing errors fail and unrelated uploads cannot complete this turn',async()=>{
+ await fixture(async(browser,base)=>{
+  const page=await browser.newPage();await page.goto(base);const observer=await observeChatGptAttachmentUploads(page,['wanted.png']);
+  try{
+   await page.evaluate(async()=>{await fetch('/backend-api/files/process_upload_stream',{method:'POST',body:JSON.stringify({file_name:'other.png'})});});
+   let returned=false;void observer.wait().then(()=>{returned=true;},()=>{});await Bun.sleep(80);expect(returned).toBe(false);
+   await page.evaluate(async()=>{await fetch('/backend-api/files/process_upload_stream',{method:'POST',body:JSON.stringify({file_name:'wanted.png'})});});
+   await expect(observer.wait()).rejects.toThrow('file.processing.error');
+  }finally{await observer.dispose();}
+ },async request=>{const body=await request.json() as any;return new Response(JSON.stringify({event:body.file_name==='wanted.png'?'file.processing.error':'file.processing.completed'})+'\n',{headers:{'content-type':'application/x-ndjson'}});});
+},10000);
+
+test.skipIf(!executable)('unfinished processing is cancelled without leaking the browser observation',async()=>{
+ await fixture(async(browser,base)=>{
+  const page=await browser.newPage();await page.goto(base);const observer=await observeChatGptAttachmentUploads(page,['wanted.png']);
+  const pending = observer.wait().then(() => "completed", (error: Error) => error.message);
+  try{await expect(observer.wait(AbortSignal.timeout(80))).rejects.toThrow();}finally{await observer.dispose();}
+  expect(await pending).toBe("Upload observation ended");
+  expect(await page.evaluate(()=>document.title)).toBe('');
+ },()=>new Response(''));
+},10000);
+
+
+test.skipIf(!executable)('all owned files must complete, including a final event without a newline',async()=>{
+ await fixture(async(browser,base)=>{
+  const page=await browser.newPage();await page.goto(base);
+  const observer=await observeChatGptAttachmentUploads(page,['first.png','second.png']);
+  try{
+   let returned=false;void observer.wait().then(()=>{returned=true;},()=>{});
+   await page.evaluate(async()=>{await fetch('/backend-api/files/process_upload_stream',{method:'POST',body:JSON.stringify({file_name:'first.png'})});});
+   await Bun.sleep(80);expect(returned).toBe(false);
+   await page.evaluate(async()=>{await fetch('/backend-api/files/process_upload_stream',{method:'POST',body:JSON.stringify({file_name:'second.png'})});});
+   await observer.wait(AbortSignal.timeout(3000));expect(returned).toBe(true);
+  }finally{await observer.dispose();}
+ },()=>new Response(JSON.stringify({event:'file.processing.completed'}),{headers:{'content-type':'application/x-ndjson'}}));
+},10000);
+
+test.skipIf(!executable)('file-ready without terminal completion fails when the response ends',async()=>{
+ await fixture(async(browser,base)=>{
+  const page=await browser.newPage();await page.goto(base);
+  const observer=await observeChatGptAttachmentUploads(page,['wanted.png']);
+  try{
+   await page.evaluate(async()=>{await fetch('/backend-api/files/process_upload_stream',{method:'POST',body:JSON.stringify({file_name:'wanted.png'})});});
+   await expect(observer.wait(AbortSignal.timeout(3000))).rejects.toThrow('without a completion event');
+  }finally{await observer.dispose();}
+ },()=>new Response(JSON.stringify({event:'file.processing.file_ready'})+'\n',{headers:{'content-type':'application/x-ndjson'}}));
+},10000);

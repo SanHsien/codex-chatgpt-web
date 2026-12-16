@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  # Fork patch (docs/DECISIONS.md 2026-11-24, Actions usage): pushes skip changes that only touch fork notes and records.
+  # Pull requests stay unfiltered so required checks never stick pending.
+  push:
+    branches: [main]
+    paths-ignore:
+      - "ROADMAP.md"
+      - "FORK.md"
+      - "NOTICE.md"
+      - "docs/REVIEW.md"
+      - "docs/UPSTREAM.md"
+      - "docs/DECISIONS.md"
+      - "tools/upstream_baseline.json"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate launcher installer with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5) { throw "Expected Windows PowerShell 5.1, got $($PSVersionTable.PSVersion)" }
+          $source = Get-Content scripts/install-launcher.ps1 -Raw
+          [void][scriptblock]::Create($source)
+          if ($source.Contains("IsPathFullyQualified")) { throw "The Windows PowerShell 5.1 installer cannot use the .NET Core-only IsPathFullyQualified API" }
+          if (-not [Environment]::Is64BitOperatingSystem) { throw "The Windows CI runner must be 64-bit" }
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: launcher
+      # bun install does not run Electron's runtime download (electron 45 ships no postinstall);
+      # install it here, outside any test budget, instead of during the Zero Risk test.
+      - name: Install Electron runtime
+        run: bun node_modules/electron/install.js
+        working-directory: launcher
+      - name: Prepare AVX2-independent Windows runtime
+        shell: pwsh
+        run: ./scripts/prepare-windows-baseline-bun.ps1 -Version 1.4.5 -GitHubEnv $env:GITHUB_ENV
+      - run: bun run verify
+      - run: bun run app:package
+      - run: bun run app:smoke
+
+  actionlint:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.x"
+          cache: false
+      - name: Lint GitHub Actions
+        shell: pwsh
+        run: |
+          $workflowFiles = Get-ChildItem .github/workflows -Filter '*.yml' | ForEach-Object FullName
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 @workflowFiles

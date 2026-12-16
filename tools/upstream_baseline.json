@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "upstream": {
+    "repository": "miuuyy/codex-chatgpt-web",
+    "remote": "upstream",
+    "branch": "main"
+  },
+  "reviewed": {
+    "mainCommit": "065a478e380c75080d2d304db5db46915a160a92",
+    "latestPullRequest": 1021,
+    "latestPullRequestHead": "40a18698048ed388acf63d362ac2e54c873b4742",
+    "latestNonPullRequestIssue": 1020,
+    "branches": [
+      {
+        "name": "fix/current-workspace-roots",
+        "commit": "adabeb16abad149f64546b45e8ef88aa4c917f56"
+      },
+      {
+        "name": "main",
+        "commit": "065a478e380c75080d2d304db5db46915a160a92"
+      }
+    ]
+  },
+  "reviewedAt": "2026-11-28",
+  "status": "reviewed-not-merged"
+}
